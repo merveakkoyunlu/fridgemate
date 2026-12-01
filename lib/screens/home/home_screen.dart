@@ -1,13 +1,24 @@
 import 'package:material_ui/material_ui.dart';
-
+import '../../services/auth_service.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('FridgeMate'), centerTitle: true),
-      body: const Center(
+      appBar: AppBar(
+        title: const Text('FridgeMate'),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Çıkış Yap',
+            onPressed: () async {
+              await AuthService().logout();
+            },
+          ),
+        ],
+      ),      body: const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
