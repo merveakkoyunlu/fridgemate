@@ -1,26 +1,22 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../services/user_service.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_text_field.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
   final User user;
 
-  const CompleteProfileScreen({
-    super.key,
-    required this.user,
-  });
+  const CompleteProfileScreen({super.key, required this.user});
 
   @override
-  State<CompleteProfileScreen> createState() =>
-      _CompleteProfileScreenState();
+  State<CompleteProfileScreen> createState() => _CompleteProfileScreenState();
 }
 
-class _CompleteProfileScreenState
-    extends State<CompleteProfileScreen> {
-
+class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final UserService _userService = UserService();
 
   final _formKey = GlobalKey<FormState>();
@@ -30,7 +26,7 @@ class _CompleteProfileScreenState
 
   bool _isLoading = false;
 
-  // Eksik kullanıcı profilini kaydetme
+  // Eksik kullanici profilini kaydetme
   Future<void> _saveProfile() async {
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
@@ -47,20 +43,14 @@ class _CompleteProfileScreenState
         email: widget.user.email ?? '',
       );
 
-      // Profil oluştuğunda app.dart otomatik olarak
-      // ana sayfayı gösterecek.
-
+      // Profil olustugunda app.dart otomatik olarak
+      // ana sayfayi gosterecek.
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Profil kaydedilemedi. Tekrar deneyin.',
-          ),
-        ),
+        const SnackBar(content: Text('Profil kaydedilemedi. Tekrar deneyin.')),
       );
-
     } finally {
       if (mounted) {
         setState(() {
@@ -79,6 +69,8 @@ class _CompleteProfileScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profilini Tamamla'),
@@ -90,106 +82,111 @@ class _CompleteProfileScreenState
             onPressed: _isLoading
                 ? null
                 : () async {
-              await AuthService().logout();
-            },
+                    await AuthService().logout();
+                  },
           ),
         ],
       ),
 
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
 
-          child: Form(
-            key: _formKey,
+            child: Form(
+              key: _formKey,
 
-            child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.stretch,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
 
-              children: [
-                const Icon(
-                  Icons.person_outline,
-                  size: 80,
-                  color: Colors.teal,
-                ),
-
-                const SizedBox(height: 20),
-
-                const Text(
-                  'Profilini Tamamla',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                const Text(
-                  'Devam etmek için adınızı ve soyadınızı girin.',
-                  textAlign: TextAlign.center,
-                ),
-
-                const SizedBox(height: 30),
-
-                TextFormField(
-                  controller: _firstNameController,
-                  enabled: !_isLoading,
-                  decoration: const InputDecoration(
-                    labelText: 'Ad',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
-                      return 'Adınızı girin.';
-                    }
-
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 16),
-
-                TextFormField(
-                  controller: _lastNameController,
-                  enabled: !_isLoading,
-                  decoration: const InputDecoration(
-                    labelText: 'Soyad',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
-                      return 'Soyadınızı girin.';
-                    }
-
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                ElevatedButton(
-                  onPressed: _isLoading
-                      ? null
-                      : _saveProfile,
-
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 16,
+                children: [
+                  // Profil simgesi
+                  Center(
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: const BoxDecoration(
+                        color: AppColors.lightLavender,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.person_outline,
+                        size: 64,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
 
-                  child: _isLoading
-                      ? const CircularProgressIndicator()
-                      : const Text('Profili Kaydet'),
-                ),
-              ],
+                  const SizedBox(height: 24),
+
+                  // Profil basligi
+                  Text(
+                    'Profilini Tamamla',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium,
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  // Profil aciklamasi
+                  Text(
+                    'Devam etmek için adınızı ve soyadınızı girin.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+
+                  const SizedBox(height: 32),
+
+                  // Ortak ad alani
+                  AppTextField(
+                    controller: _firstNameController,
+                    label: 'Ad',
+                    prefixIcon: Icons.person_outline,
+                    enabled: !_isLoading,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Adınızı girin.';
+                      }
+
+                      return null;
+                    },
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Ortak soyad alani
+                  AppTextField(
+                    controller: _lastNameController,
+                    label: 'Soyad',
+                    prefixIcon: Icons.person_outline,
+                    enabled: !_isLoading,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Soyadınızı girin.';
+                      }
+
+                      return null;
+                    },
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Ortak profil kaydetme butonu
+                  AppButton(
+                    text: 'Profili Kaydet',
+                    onPressed: _saveProfile,
+                    isLoading: _isLoading,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'core/theme/app_theme.dart';
+
 import 'services/auth_service.dart';
 import 'services/user_service.dart';
 
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/complete_profile_screen.dart';
-import 'screens/home/home_screen.dart';
+import 'screens/home/main_screen.dart';
+
+import 'widgets/app_button.dart';
+import 'widgets/loading_view.dart';
+import 'widgets/error_view.dart';
 
 class FridgeMateApp extends StatelessWidget {
   final Stream<User?>? authStream;
@@ -22,32 +28,46 @@ class FridgeMateApp extends StatelessWidget {
     return MaterialApp(
       title: 'FridgeMate',
       debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      themeMode: ThemeMode.light,
 
-      // Kullanıcının oturum durumunu kontrol et
+      // Kullanicinin oturum durumunu kontrol et
       home: StreamBuilder<User?>(
         stream: authStream ?? _authStream,
 
         builder: (context, snapshot) {
+          // Oturum kontrolu hatasi
           if (snapshot.hasError) {
             return const Scaffold(
-              body: Center(child: Text('Bir bağlantı hatası oluştu.')),
+              body: SafeArea(
+                child: ErrorView(
+                  title: 'Bir bağlantı hatası oluştu.',
+                  message: 'Oturum bilgileri alınamadı. Lütfen uygulamayı yeniden açın.',
+                ),
+              ),
             );
           }
 
+          // Oturum kontrolu devam ediyor
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: SafeArea(
+                child: LoadingView(
+                  message: 'Oturum kontrol ediliyor...',
+                  description: 'Kullanıcı bilgileriniz kontrol ediliyor.',
+                ),
+              ),
             );
           }
 
           final user = snapshot.data;
 
-          // Oturum yoksa giriş ekranı
+          // Oturum yoksa giris ekrani
           if (user == null) {
             return const LoginScreen();
           }
 
-          // Oturum varsa profil kontrolü
+          // Oturum varsa profil kontrolu
           return ProfileGate(key: ValueKey(user.uid), user: user);
         },
       ),
@@ -55,7 +75,7 @@ class FridgeMateApp extends StatelessWidget {
   }
 }
 
-// Firestore profil kontrolü
+// Firestore profil kontrolu
 class ProfileGate extends StatefulWidget {
   final User user;
 
@@ -83,31 +103,40 @@ class _ProfileGateState extends State<ProfileGate> {
       stream: _profileStream,
 
       builder: (context, snapshot) {
-        // Firestore bağlantı veya erişim hatası
+        // Firestore baglanti veya erisim hatasi
         if (snapshot.hasError) {
           return Scaffold(
-            body: Center(
+            body: SafeArea(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Profil bilgileri alınamadı.'),
+                  Expanded(
+                    child: ErrorView(
+                      title: 'Profil bilgileri alınamadı.',
+                      message: 'Profiliniz yüklenirken bir sorun oluştu.',
+                      icon: Icons.person_outline,
 
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _profileStream = _userService.watchUserProfile(
-                          widget.user.uid,
-                        );
-                      });
-                    },
-                    child: const Text('Tekrar Dene'),
+                      onRetry: () {
+                        setState(() {
+                          _profileStream = _userService.watchUserProfile(
+                            widget.user.uid,
+                          );
+                        });
+                      },
+                    ),
                   ),
 
-                  TextButton(
-                    onPressed: () async {
-                      await AuthService().logout();
-                    },
-                    child: const Text('Çıkış Yap'),
+                  // Oturumu kapatma butonu
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: AppButton(
+                      text: 'Çıkış Yap',
+                      icon: Icons.logout,
+                      type: AppButtonType.text,
+
+                      onPressed: () async {
+                        await AuthService().logout();
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -115,24 +144,31 @@ class _ProfileGateState extends State<ProfileGate> {
           );
         }
 
-        // Profil kontrolü devam ediyor
+        // Profil kontrolu devam ediyor
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
-            body: Center(
+            body: SafeArea(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const CircularProgressIndicator(),
+                  const Expanded(
+                    child: LoadingView(
+                      message: 'Profil kontrol ediliyor...',
+                      description: 'Profil bilgileriniz getiriliyor.',
+                    ),
+                  ),
 
-                  const SizedBox(height: 16),
+                  // Oturumu kapatma butonu
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: AppButton(
+                      text: 'Çıkış Yap',
+                      icon: Icons.logout,
+                      type: AppButtonType.text,
 
-                  const Text('Profil kontrol ediliyor...'),
-
-                  TextButton(
-                    onPressed: () async {
-                      await AuthService().logout();
-                    },
-                    child: const Text('Çıkış Yap'),
+                      onPressed: () async {
+                        await AuthService().logout();
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -140,12 +176,12 @@ class _ProfileGateState extends State<ProfileGate> {
           );
         }
 
-        // Profil varsa ana sayfaya geç
+        // Profil varsa ana navigasyon ekranina gec
         if (snapshot.data == true) {
-          return const HomeScreen();
+          return const MainScreen();
         }
 
-        // Profil yoksa profil tamamlama ekranına geç
+        // Profil yoksa profil tamamlama ekranina gec
         return CompleteProfileScreen(user: widget.user);
       },
     );
