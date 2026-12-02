@@ -1,9 +1,11 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../services/auth_service.dart';
 import '../../services/user_service.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_text_field.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -27,13 +29,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _isLoading = false;
 
-  // YENİ: Şifre görünürlük değişkenleri
+  // Sifre gorunurluk degiskenleri
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
   User? _registeredUser;
 
-  // Kullanıcı kayıt işlemi
+  // Kullanici kayit islemi
   Future<void> _register() async {
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
@@ -48,7 +50,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      // Hesap daha önce oluşturulmadıysa oluştur
+      // Hesap daha once olusturulmadiysa olustur
       if (_registeredUser == null) {
         final credential = await _authService.register(
           email: email,
@@ -64,7 +66,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         throw StateError('Kullanıcı bilgisi alınamadı.');
       }
 
-      // Kullanıcı profilini Firestore'a kaydet
+      // Kullanici profilini Firestore'a kaydet
       await _userService.createUserProfile(
         uid: user.uid,
         firstName: firstName,
@@ -75,15 +77,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Hesabınız başarıyla oluşturuldu!'),
-        ),
+        const SnackBar(content: Text('Hesabınız başarıyla oluşturuldu!')),
       );
 
       if (ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context);
       }
-
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
@@ -99,10 +98,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         message = 'İnternet bağlantınızı kontrol edin.';
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (!mounted) return;
 
@@ -110,10 +107,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ? 'Hesabınız oluşturuldu ancak profil kaydedilemedi. Tekrar deneyin.'
           : 'Beklenmeyen bir hata oluştu.';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) {
         setState(() {
@@ -135,6 +130,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return PopScope(
       canPop: !_isLoading,
 
@@ -144,115 +141,130 @@ class _RegisterScreenState extends State<RegisterScreen> {
           centerTitle: true,
         ),
 
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
 
-            child: Form(
-              key: _formKey,
+              child: Form(
+                key: _formKey,
 
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
 
-                children: [
-                  const Icon(
-                    Icons.kitchen,
-                    size: 80,
-                    color: Colors.teal,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  const Text(
-                    'Aramıza Katıl!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
+                  children: [
+                    // FridgeMate simgesi
+                    Center(
+                      child: Container(
+                        width: 100,
+                        height: 100,
+                        decoration: const BoxDecoration(
+                          color: AppColors.lightLavender,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.kitchen,
+                          size: 54,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ),
-                  ),
 
-                  const SizedBox(height: 30),
+                    const SizedBox(height: 20),
 
-                  // Ad alanı
-                  TextFormField(
-                    controller: _firstNameController,
-                    enabled: !_isLoading,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Ad',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                    // Karsilama basligi
+                    Text(
+                      'Aramıza Katıl!',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineMedium,
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Adınızı girin.';
-                      }
-                      return null;
-                    },
-                  ),
 
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 8),
 
-                  // Soyad alanı
-                  TextFormField(
-                    controller: _lastNameController,
-                    enabled: !_isLoading,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Soyad',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                    // Karsilama aciklamasi
+                    Text(
+                      'Daha düzenli bir ortak yaşam için ilk adımı at.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Soyadınızı girin.';
-                      }
-                      return null;
-                    },
-                  ),
 
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 28),
 
-                  // E-posta alanı
-                  TextFormField(
-                    controller: _emailController,
-                    enabled: !_isLoading && _registeredUser == null,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'E-posta',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
+                    // Ortak ad alani
+                    AppTextField(
+                      controller: _firstNameController,
+                      label: 'Ad',
+                      prefixIcon: Icons.person_outline,
+                      enabled: !_isLoading,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Adınızı girin.';
+                        }
+
+                        return null;
+                      },
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'E-posta adresinizi girin.';
-                      }
 
-                      if (!value.contains('@')) {
-                        return 'Geçerli bir e-posta girin.';
-                      }
+                    const SizedBox(height: 16),
 
-                      return null;
-                    },
-                  ),
+                    // Ortak soyad alani
+                    AppTextField(
+                      controller: _lastNameController,
+                      label: 'Soyad',
+                      prefixIcon: Icons.person_outline,
+                      enabled: !_isLoading,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
 
-                  const SizedBox(height: 16),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Soyadınızı girin.';
+                        }
 
-                  // Şifre alanı
-                  TextFormField(
-                    controller: _passwordController,
-                    enabled: !_isLoading && _registeredUser == null,
+                        return null;
+                      },
+                    ),
 
-                    // YENİ: Şifre görünürlüğü
-                    obscureText: _obscurePassword,
+                    const SizedBox(height: 16),
 
-                    decoration: InputDecoration(
-                      labelText: 'Şifre',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: const OutlineInputBorder(),
+                    // Ortak e-posta alani
+                    AppTextField(
+                      controller: _emailController,
+                      label: 'E-posta',
+                      prefixIcon: Icons.email_outlined,
+                      enabled: !_isLoading && _registeredUser == null,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
 
-                      // YENİ: Şifre gösterme/gizleme butonu
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'E-posta adresinizi girin.';
+                        }
+
+                        if (!value.contains('@')) {
+                          return 'Geçerli bir e-posta girin.';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Ortak sifre alani
+                    AppTextField(
+                      controller: _passwordController,
+                      label: 'Şifre',
+                      prefixIcon: Icons.lock_outline,
+                      enabled: !_isLoading && _registeredUser == null,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.next,
+
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword
@@ -264,41 +276,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ? 'Şifreyi Göster'
                             : 'Şifreyi Gizle',
 
-                        onPressed: _isLoading
+                        onPressed: _isLoading || _registeredUser != null
                             ? null
                             : () {
-                          setState(() {
-                            _obscurePassword =
-                            !_obscurePassword;
-                          });
-                        },
+                                setState(() {
+                                  _obscurePassword = !_obscurePassword;
+                                });
+                              },
                       ),
+
+                      validator: (value) {
+                        if (value == null || value.length < 6) {
+                          return 'Şifre en az 6 karakter olmalı.';
+                        }
+
+                        return null;
+                      },
                     ),
 
-                    validator: (value) {
-                      if (value == null || value.length < 6) {
-                        return 'Şifre en az 6 karakter olmalı.';
-                      }
-                      return null;
-                    },
-                  ),
+                    const SizedBox(height: 16),
 
-                  const SizedBox(height: 16),
+                    // Ortak sifre tekrar alani
+                    AppTextField(
+                      controller: _confirmPasswordController,
+                      label: 'Şifreyi Tekrar Girin',
+                      prefixIcon: Icons.lock_outline,
+                      enabled: !_isLoading && _registeredUser == null,
+                      obscureText: _obscureConfirmPassword,
+                      textInputAction: TextInputAction.done,
 
-                  // Şifre tekrar alanı
-                  TextFormField(
-                    controller: _confirmPasswordController,
-                    enabled: !_isLoading && _registeredUser == null,
-
-                    // YENİ: Şifre tekrar görünürlüğü
-                    obscureText: _obscureConfirmPassword,
-
-                    decoration: InputDecoration(
-                      labelText: 'Şifreyi Tekrar Girin',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: const OutlineInputBorder(),
-
-                      // YENİ: İkinci gösterme/gizleme butonu
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscureConfirmPassword
@@ -310,45 +316,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ? 'Şifreyi Göster'
                             : 'Şifreyi Gizle',
 
-                        onPressed: _isLoading
+                        onPressed: _isLoading || _registeredUser != null
                             ? null
                             : () {
-                          setState(() {
-                            _obscureConfirmPassword =
-                            !_obscureConfirmPassword;
-                          });
-                        },
+                                setState(() {
+                                  _obscureConfirmPassword =
+                                      !_obscureConfirmPassword;
+                                });
+                              },
                       ),
+
+                      validator: (value) {
+                        if (value != _passwordController.text) {
+                          return 'Şifreler eşleşmiyor.';
+                        }
+
+                        return null;
+                      },
                     ),
 
-                    validator: (value) {
-                      if (value != _passwordController.text) {
-                        return 'Şifreler eşleşmiyor.';
-                      }
-                      return null;
-                    },
-                  ),
+                    const SizedBox(height: 24),
 
-                  const SizedBox(height: 24),
-
-                  // Kayıt butonu
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _register,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 16,
-                      ),
-                    ),
-
-                    child: _isLoading
-                        ? const CircularProgressIndicator()
-                        : Text(
-                      _registeredUser == null
+                    // Ortak kayit butonu
+                    AppButton(
+                      text: _registeredUser == null
                           ? 'Kayıt Ol'
                           : 'Profili Tekrar Kaydet',
+                      onPressed: _register,
+                      isLoading: _isLoading,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
