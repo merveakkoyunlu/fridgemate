@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -10,12 +9,13 @@ import 'screens/auth/complete_profile_screen.dart';
 import 'screens/home/home_screen.dart';
 
 class FridgeMateApp extends StatelessWidget {
-  const FridgeMateApp({super.key});
+  final Stream<User?>? authStream;
+
+  const FridgeMateApp({super.key, this.authStream});
 
   static final AuthService _authService = AuthService();
 
-  static final Stream<User?> _authStream =
-      _authService.authStateChanges;
+  static final Stream<User?> _authStream = _authService.authStateChanges;
 
   @override
   Widget build(BuildContext context) {
@@ -25,23 +25,18 @@ class FridgeMateApp extends StatelessWidget {
 
       // Kullanıcının oturum durumunu kontrol et
       home: StreamBuilder<User?>(
-        stream: _authStream,
+        stream: authStream ?? _authStream,
 
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Scaffold(
-              body: Center(
-                child: Text('Bir bağlantı hatası oluştu.'),
-              ),
+              body: Center(child: Text('Bir bağlantı hatası oluştu.')),
             );
           }
 
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
-              body: Center(
-                child: CircularProgressIndicator(),
-              ),
+              body: Center(child: CircularProgressIndicator()),
             );
           }
 
@@ -53,10 +48,7 @@ class FridgeMateApp extends StatelessWidget {
           }
 
           // Oturum varsa profil kontrolü
-          return ProfileGate(
-            key: ValueKey(user.uid),
-            user: user,
-          );
+          return ProfileGate(key: ValueKey(user.uid), user: user);
         },
       ),
     );
@@ -67,10 +59,7 @@ class FridgeMateApp extends StatelessWidget {
 class ProfileGate extends StatefulWidget {
   final User user;
 
-  const ProfileGate({
-    super.key,
-    required this.user,
-  });
+  const ProfileGate({super.key, required this.user});
 
   @override
   State<ProfileGate> createState() => _ProfileGateState();
@@ -85,8 +74,7 @@ class _ProfileGateState extends State<ProfileGate> {
   void initState() {
     super.initState();
 
-    _profileStream =
-        _userService.watchUserProfile(widget.user.uid);
+    _profileStream = _userService.watchUserProfile(widget.user.uid);
   }
 
   @override
@@ -102,15 +90,14 @@ class _ProfileGateState extends State<ProfileGate> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Profil bilgileri alınamadı.',
-                  ),
+                  const Text('Profil bilgileri alınamadı.'),
 
                   TextButton(
                     onPressed: () {
                       setState(() {
-                        _profileStream = _userService
-                            .watchUserProfile(widget.user.uid);
+                        _profileStream = _userService.watchUserProfile(
+                          widget.user.uid,
+                        );
                       });
                     },
                     child: const Text('Tekrar Dene'),
@@ -129,8 +116,7 @@ class _ProfileGateState extends State<ProfileGate> {
         }
 
         // Profil kontrolü devam ediyor
-        if (snapshot.connectionState ==
-            ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
             body: Center(
               child: Column(
@@ -160,9 +146,7 @@ class _ProfileGateState extends State<ProfileGate> {
         }
 
         // Profil yoksa profil tamamlama ekranına geç
-        return CompleteProfileScreen(
-          user: widget.user,
-        );
+        return CompleteProfileScreen(user: widget.user);
       },
     );
   }
