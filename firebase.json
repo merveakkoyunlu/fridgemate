@@ -1,1 +1,24 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"fridgemate-a0ad7","appId":"1:947733331839:android:966f7a1f8729dff848244a","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"fridgemate-a0ad7","configurations":{"android":"1:947733331839:android:966f7a1f8729dff848244a"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "fridgemate-a0ad7",
+          "appId": "1:947733331839:android:966f7a1f8729dff848244a",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "fridgemate-a0ad7",
+          "configurations": {
+            "android": "1:947733331839:android:966f7a1f8729dff848244a"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
