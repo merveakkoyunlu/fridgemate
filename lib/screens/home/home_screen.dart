@@ -9,13 +9,14 @@ import '../house/house_screen.dart';
 import '../profile/profile_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  final Widget houseScreen;
+
+  const HomeScreen({super.key, this.houseScreen = const HouseScreen()});
 
   // Ev yonetimi ekranini ac
   void _openHouseScreen(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (context) => const HouseScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (context) => houseScreen));
   }
 
   // Profil ekranini ac

@@ -1,0 +1,622 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================
+    // 0. ORTAK YARDIMCI FONKSİYONLAR
+    // =========================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return signedIn()
+        && request.auth.uid == userId;
+    }
+
+    function userPath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    function housePath(houseId) {
+      return /databases/$(database)/documents/houses/$(houseId);
+    }
+
+    function memberPath(houseId, userId) {
+      return /databases/$(database)/documents/houses/$(houseId)/members/$(userId);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/houseInvites/$(code);
+    }
+
+    function isHouseMember(houseId) {
+      return signedIn()
+        && exists(memberPath(houseId, request.auth.uid));
+    }
+
+    function isHouseOwner(houseId) {
+      return isHouseMember(houseId)
+        && get(housePath(houseId)).data.ownerId
+          == request.auth.uid;
+    }
+
+    function validHouseName(name) {
+      return name is string
+        && name.size() > 0
+        && name.size() <= 80
+        && name.matches('.*[^ ].*');
+    }
+
+    function validInviteCode(code) {
+      return code is string
+        && code.matches('^[A-HJ-NP-Z2-9]{10}$');
+    }
+
+    function validAvailableDays(days) {
+      return days is list
+        && days.size() <= 7
+        && days.hasOnly([1, 2, 3, 4, 5, 6, 7])
+        && days.toSet().size() == days.size();
+    }
+
+
+    // Kullanıcının mevcut ev üyeliği korunur.
+    // İlk üyelik yalnızca yeni üyelik belgesiyle
+    // birlikte oluşturulabilir.
+
+    function validHouseIdUpdate(userId) {
+      let oldHouseId = resource.data.get('houseId', null);
+
+      let newHouseId =
+        request.resource.data.get('houseId', null);
+
+      return oldHouseId == newHouseId
+        || (
+          oldHouseId == null
+          && newHouseId is string
+          && newHouseId.size() > 0
+
+          && !exists(memberPath(newHouseId, userId))
+          && existsAfter(memberPath(newHouseId, userId))
+
+          && request.resource.data.updatedAt == request.time
+
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['houseId', 'updatedAt'])
+        );
+    }
+
+
+    // YENİ:
+    // Profildeki müsaitlik bilgisi değiştirildiğinde
+    // varsa ev üyeliğindeki bilgiyle tutarlı olmalıdır.
+
+    function validProfileAvailabilityUpdate(userId) {
+      let houseId =
+        request.resource.data.get('houseId', null);
+
+      let days =
+        request.resource.data.get('availableDays', []);
+
+      return !request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasAny(['availableDays'])
+
+        || (
+          validAvailableDays(days)
+
+          && (
+            houseId == null
+
+            || (
+              houseId is string
+
+              && 'availableDays' in request.resource.data
+
+              && getAfter(
+                memberPath(houseId, userId)
+              ).data.availableDays == days
+            )
+          )
+        );
+    }
+
+
+    // YENİ:
+    // Üyelik oluşturulurken görünen ad ve müsaitlik
+    // bilgileri kullanıcının profiliyle doğrulanır.
+
+    function validMemberProfile(userId) {
+      let profile = getAfter(userPath(userId)).data;
+
+      let profileDays =
+        profile.get('availableDays', []);
+
+      return profile.firstName is string
+        && profile.lastName is string
+
+        && profile.firstName.trim().size() > 0
+        && profile.lastName.trim().size() > 0
+
+        && request.resource.data.displayName ==
+          (
+            profile.firstName.trim() + ' ' +
+            profile.lastName.trim()
+          )
+
+        && validAvailableDays(profileDays)
+
+        && request.resource.data.availableDays.toSet()
+          == profileDays.toSet();
+    }
+
+
+    // =========================================
+    // 1. KULLANICI PROFİLİ
+    // =========================================
+
+    match /users/{userId} {
+
+      allow read: if isSelf(userId);
+
+      // Yeni kullanıcı profili ev üyeliği olmadan
+      // oluşturulmalıdır.
+
+      allow create: if isSelf(userId)
+
+        && request.resource.data.uid == userId
+
+        && request.resource.data.get('houseId', null)
+          == null;
+
+
+      // Mevcut profil güncellemeleri korunur.
+      // Ev kimliği ve müsaitlik bilgileri doğrulanır.
+
+      allow update: if isSelf(userId)
+
+        && request.resource.data.uid == userId
+
+        && validHouseIdUpdate(userId)
+
+        && validProfileAvailabilityUpdate(userId);
+    }
+
+
+    // =========================================
+    // 2. EV ARKADAŞI EŞLEŞTİRME PROFİLİ
+    // =========================================
+
+    match /roommateProfiles/{userId} {
+
+      allow read: if request.auth != null;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'displayName',
+          'preferences',
+          'updatedAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'preferences',
+          'updatedAt'
+        ])
+
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+
+        && request.resource.data.updatedAt == request.time
+
+        && request.resource.data.preferences ==
+          getAfter(
+            /databases/$(database)/documents/users/$(userId)
+          ).data.preferences
+
+        && request.resource.data.preferences.keys().hasOnly([
+          'cleanliness',
+          'sleepNoise',
+          'guests',
+          'smoking',
+          'sharedShopping'
+        ])
+
+        && request.resource.data.preferences.cleanliness
+          in ['relaxed', 'balanced', 'strict']
+
+        && request.resource.data.preferences.sleepNoise
+          in ['earlyQuiet', 'lateActive', 'flexible']
+
+        && request.resource.data.preferences.guests
+          in ['rarely', 'sometimes', 'often']
+
+        && request.resource.data.preferences.smoking
+          in ['noSmoking', 'smokingAllowed']
+
+        && request.resource.data.preferences.sharedShopping
+          in ['individual', 'shared', 'flexible'];
+
+      allow delete: if request.auth != null
+        && request.auth.uid == userId;
+    }
+
+
+    // =========================================
+    // 3. TANIŞMA İSTEKLERİ
+    // =========================================
+
+    match /roommateRequests/{requestId} {
+
+      // Yalnızca gönderen ve alıcı okuyabilir.
+
+      allow read: if request.auth != null
+        && (
+          request.auth.uid == resource.data.senderId
+          || request.auth.uid == resource.data.receiverId
+        );
+
+
+      // Yeni tanışma isteği oluşturma.
+
+      allow create: if request.auth != null
+
+        && request.resource.data.senderId == request.auth.uid
+
+        && request.resource.data.receiverId is string
+        && request.resource.data.receiverId != request.auth.uid
+
+        && requestId ==
+          request.resource.data.senderId + '_' +
+          request.resource.data.receiverId
+
+        && request.resource.data.keys().hasAll([
+          'senderId',
+          'senderName',
+          'receiverId',
+          'receiverName',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'senderId',
+          'senderName',
+          'receiverId',
+          'receiverName',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+
+        && request.resource.data.senderName is string
+        && request.resource.data.receiverName is string
+
+        && request.resource.data.status == 'pending'
+
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+
+        && request.resource.data.senderName ==
+          get(
+            /databases/$(database)/documents/roommateProfiles/$(request.auth.uid)
+          ).data.displayName
+
+        && request.resource.data.receiverName ==
+          get(
+            /databases/$(database)/documents/roommateProfiles/$(request.resource.data.receiverId)
+          ).data.displayName;
+
+
+      // Yalnızca alıcı isteği kabul veya reddedebilir.
+
+      allow update: if request.auth != null
+
+        && request.auth.uid == resource.data.receiverId
+
+        && resource.data.status == 'pending'
+
+        && request.resource.data.status
+          in ['accepted', 'rejected']
+
+        && request.resource.data.updatedAt == request.time
+
+        && request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['status', 'updatedAt']);
+
+
+      // Gönderen yalnızca bekleyen isteğini iptal edebilir.
+
+      allow delete: if request.auth != null
+        && request.auth.uid == resource.data.senderId
+        && resource.data.status == 'pending';
+    }
+
+
+    // =========================================
+    // 4. EV DAVET KODLARI
+    // =========================================
+
+    match /houseInvites/{code} {
+
+      // Giriş yapmış kullanıcı belirli bir davet
+      // kodunu sorgulayabilir.
+
+      allow get: if signedIn()
+        && validInviteCode(code);
+
+      // Tüm davet kodlarının listelenmesi yasaktır.
+
+      allow list: if false;
+
+
+      // Davet kodu yalnızca ilgili evin oluşturulması
+      // sırasında kaydedilebilir.
+
+      allow create: if signedIn()
+
+        && validInviteCode(code)
+
+        && request.resource.data.keys().hasAll([
+          'houseId',
+          'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'houseId',
+          'createdAt'
+        ])
+
+        && request.resource.data.houseId is string
+        && request.resource.data.houseId.size() > 0
+
+        && request.resource.data.createdAt == request.time
+
+        && !exists(
+          housePath(request.resource.data.houseId)
+        )
+
+        && getAfter(
+          housePath(request.resource.data.houseId)
+        ).data.ownerId == request.auth.uid
+
+        && getAfter(
+          housePath(request.resource.data.houseId)
+        ).data.inviteCode == code;
+
+
+      // Mevcut davet kodu başka bir eve aktarılamaz.
+
+      allow update, delete: if false;
+    }
+
+
+    // =========================================
+    // 5. ORTAK EV YÖNETİMİ
+    // =========================================
+
+    match /houses/{houseId} {
+
+      // Yalnızca ilgili evin üyeleri okuyabilir.
+
+      allow get: if isHouseMember(houseId);
+
+      allow list: if false;
+
+
+      // Yeni ev oluşturma.
+
+      allow create: if signedIn()
+
+        && request.resource.data.keys().hasAll([
+          'name',
+          'ownerId',
+          'inviteCode',
+          'createdAt',
+          'updatedAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'ownerId',
+          'inviteCode',
+          'createdAt',
+          'updatedAt'
+        ])
+
+        && validHouseName(request.resource.data.name)
+
+        && request.resource.data.ownerId == request.auth.uid
+
+        && validInviteCode(
+          request.resource.data.inviteCode
+        )
+
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+
+        && getAfter(
+          userPath(request.auth.uid)
+        ).data.houseId == houseId
+
+        && getAfter(
+          memberPath(houseId, request.auth.uid)
+        ).data.role == 'owner'
+
+        && getAfter(
+          memberPath(houseId, request.auth.uid)
+        ).data.joinCode == request.resource.data.inviteCode
+
+        && getAfter(
+          invitePath(request.resource.data.inviteCode)
+        ).data.houseId == houseId;
+
+
+      // Ev adını yalnızca ev yöneticisi değiştirebilir.
+
+      allow update: if isHouseOwner(houseId)
+
+        && request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['name', 'updatedAt'])
+
+        && validHouseName(request.resource.data.name)
+
+        && request.resource.data.updatedAt == request.time;
+
+
+      // Ev silme işlemi henüz desteklenmiyor.
+
+      allow delete: if false;
+
+
+      // =========================================
+      // 6. EV ÜYELERİ
+      // =========================================
+
+      match /members/{userId} {
+
+        // Ev üyeleri birbirlerinin üyelik bilgilerini
+        // görüntüleyebilir.
+
+        allow read: if isHouseMember(houseId);
+
+
+        // Yeni üyelik oluşturma.
+
+        allow create: if isSelf(userId)
+
+          && request.resource.data.keys().hasAll([
+            'displayName',
+            'role',
+            'availableDays',
+            'joinedAt',
+            'lastAssignedAt',
+            'joinCode'
+          ])
+
+          && request.resource.data.keys().hasOnly([
+            'displayName',
+            'role',
+            'availableDays',
+            'joinedAt',
+            'lastAssignedAt',
+            'joinCode'
+          ])
+
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() > 0
+
+          && validAvailableDays(
+            request.resource.data.availableDays
+          )
+
+          // YENİ:
+          // Görünen ad ve müsaitlik bilgileri
+          // kullanıcı profiliyle eşleşmelidir.
+
+          && validMemberProfile(userId)
+
+          && request.resource.data.joinedAt == request.time
+
+          && request.resource.data.lastAssignedAt == null
+
+          && validInviteCode(
+            request.resource.data.joinCode
+          )
+
+          // Kullanıcının önceden başka evi olmamalıdır.
+
+          && get(
+            userPath(userId)
+          ).data.get('houseId', null) == null
+
+          // Kullanıcı profili aynı işlemde güncellenmelidir.
+
+          && getAfter(
+            userPath(userId)
+          ).data.houseId == houseId
+
+          // Davet kodu gerçekten bu eve ait olmalıdır.
+
+          && getAfter(
+            invitePath(request.resource.data.joinCode)
+          ).data.houseId == houseId
+
+          && getAfter(
+            housePath(houseId)
+          ).data.inviteCode
+            == request.resource.data.joinCode
+
+          // Yönetici ve normal üye ayrımı.
+
+          && (
+            (
+              request.resource.data.role == 'owner'
+
+              && !exists(housePath(houseId))
+
+              && getAfter(
+                housePath(houseId)
+              ).data.ownerId == userId
+            )
+            ||
+            (
+              request.resource.data.role == 'member'
+
+              && getAfter(
+                housePath(houseId)
+              ).data.ownerId != userId
+            )
+          );
+
+
+        // Kullanıcı yalnızca kendi müsaitlik
+        // günlerini güncelleyebilir.
+
+        allow update: if isSelf(userId)
+
+          && isHouseMember(houseId)
+
+          && get(
+            userPath(userId)
+          ).data.houseId == houseId
+
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['availableDays'])
+
+          && validAvailableDays(
+            request.resource.data.availableDays
+          )
+
+          && getAfter(
+            userPath(userId)
+          ).data.availableDays
+            == request.resource.data.availableDays;
+
+
+        // Üyelik silme işlemi henüz desteklenmiyor.
+
+        allow delete: if false;
+      }
+    }
+
+  }
+}

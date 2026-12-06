@@ -4,20 +4,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fridgemate/core/theme/app_theme.dart';
 import 'package:fridgemate/screens/home/main_screen.dart';
 import 'package:fridgemate/screens/house/house_screen.dart';
+import 'package:fridgemate/screens/house/house_entry_view.dart';
 import 'package:fridgemate/screens/profile/profile_screen.dart';
+import 'package:fridgemate/services/house_service.dart';
 
-// Test uygulamasini hazirla
+// ==================================================
+// 1. SAHTE EV YONETIMI SERVISI
+// ==================================================
+
+class FakeHouseService implements HouseService {
+  @override
+  Stream<String?> watchCurrentHouseId() {
+    // Test kullanicisinin henuz bir evi yok.
+    return Stream<String?>.value(null);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    return super.noSuchMethod(invocation);
+  }
+}
+
+// ==================================================
+// 2. TEST YARDIMCI FONKSIYONLARI
+// ==================================================
+
+// Test uygulamasini hazirla.
 Widget buildTestApp() {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: AppTheme.lightTheme,
-    home: const MainScreen(
-      roommateScreen: Center(child: Text('Test Ev Arkadaşı Ekranı')),
+
+    home: MainScreen(
+      roommateScreen: const Center(child: Text('Test Ev Arkadaşı Ekranı')),
+
+      houseScreen: HouseScreen(
+        houseService: FakeHouseService(),
+        currentUserId: 'test-user',
+      ),
     ),
   );
 }
 
-// Hizli erisim kartina tikla
+// Hizli erisim kartina tikla.
 Future<void> openQuickAccess(WidgetTester tester, String title) async {
   final card = find.text(title);
 
@@ -27,6 +56,10 @@ Future<void> openQuickAccess(WidgetTester tester, String title) async {
   await tester.tap(card);
   await tester.pumpAndSettle();
 }
+
+// ==================================================
+// 3. NAVIGASYON TESTLERI
+// ==================================================
 
 void main() {
   group('HomeScreen hizli erisim testleri', () {
@@ -67,9 +100,13 @@ void main() {
 
       expect(find.text('Ev Yönetimi'), findsOneWidget);
 
-      expect(find.text('Geliştirme aşamasında'), findsOneWidget);
+      // Eski taslak ekran yerine gercek
+      // ev olusturma ve katilma arayuzu gosterilir.
+      expect(find.byType(HouseEntryView), findsOneWidget);
 
-      // Alt navigasyon yeni ekranda gorunmemeli
+      expect(find.text('Yeni Ev Oluştur'), findsOneWidget);
+
+      // Alt navigasyon yeni ekranda gorunmemeli.
       expect(find.byType(NavigationBar), findsNothing);
     });
 
@@ -109,7 +146,7 @@ void main() {
 
       expect(find.text('Geliştirme aşamasında'), findsOneWidget);
 
-      // Alt navigasyon yeni ekranda gorunmemeli
+      // Alt navigasyon yeni ekranda gorunmemeli.
       expect(find.byType(NavigationBar), findsNothing);
     });
 
