@@ -10,25 +10,27 @@ import '../roommate/roommate_screen.dart';
 import 'home_screen.dart';
 
 class MainScreen extends StatelessWidget {
-  const MainScreen({super.key});
+  final Widget roommateScreen;
+
+  const MainScreen({super.key, this.roommateScreen = const RoommateScreen()});
 
   @override
   Widget build(BuildContext context) {
-    return const MainNavigation(
+    return MainNavigation(
       // Ana sayfa
-      homeScreen: HomeScreen(),
+      homeScreen: const HomeScreen(),
 
       // Gorev yonetimi
-      tasksScreen: TasksScreen(),
+      tasksScreen: const TasksScreen(),
 
       // Alisveris yonetimi
-      shoppingScreen: ShoppingScreen(),
+      shoppingScreen: const ShoppingScreen(),
 
       // Gider yonetimi
-      expensesScreen: ExpensesScreen(),
+      expensesScreen: const ExpensesScreen(),
 
       // Ev arkadasi yonetimi
-      roommateScreen: RoommateScreen(),
+      roommateScreen: roommateScreen,
     );
   }
 }

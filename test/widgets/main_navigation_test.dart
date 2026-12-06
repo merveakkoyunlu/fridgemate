@@ -5,6 +5,11 @@ import 'package:fridgemate/core/theme/app_theme.dart';
 import 'package:fridgemate/core/navigation/main_navigation.dart';
 import 'package:fridgemate/screens/home/main_screen.dart';
 
+// Firebase baglantisi gerektirmeyen test ana ekrani
+const testMainScreen = MainScreen(
+  roommateScreen: Center(child: Text('Test Ev Arkadaşı Ekranı')),
+);
+
 // Navigasyon testleri icin uygulama
 Widget buildTestApp(Widget child) {
   return MaterialApp(
@@ -37,7 +42,7 @@ void main() {
   group('MainNavigation testleri', () {
     // TEST 1
     testWidgets('Bes navigasyon secenegi goruntulenir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       expect(find.byType(NavigationDestination), findsNWidgets(5));
 
@@ -54,7 +59,7 @@ void main() {
 
     // TEST 2
     testWidgets('Baslangicta ana sayfa secilidir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       expect(selectedIndex(tester), 0);
 
@@ -66,7 +71,7 @@ void main() {
 
     // TEST 3
     testWidgets('Gorevler ekranina gecis yapilir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       await selectDestination(tester, 'Görevler');
 
@@ -77,7 +82,7 @@ void main() {
 
     // TEST 4
     testWidgets('Alisveris ekranina gecis yapilir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       await selectDestination(tester, 'Alışveriş');
 
@@ -88,7 +93,7 @@ void main() {
 
     // TEST 5
     testWidgets('Giderler ekranina gecis yapilir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       await selectDestination(tester, 'Giderler');
 
@@ -99,18 +104,21 @@ void main() {
 
     // TEST 6
     testWidgets('Ev arkadasi ekranina gecis yapilir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       await selectDestination(tester, 'Ev Arkadaşı');
 
       expect(selectedIndex(tester), 4);
 
-      expect(find.text('Ev Arkadaşı Bul').hitTestable(), findsOneWidget);
+      expect(
+        find.text('Test Ev Arkadaşı Ekranı').hitTestable(),
+        findsOneWidget,
+      );
     });
 
     // TEST 7
     testWidgets('Ana sayfaya geri donulebilir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       await selectDestination(tester, 'Görevler');
 
@@ -126,7 +134,7 @@ void main() {
 
     // TEST 8
     testWidgets('Secili navigasyon durumu guncellenir', (tester) async {
-      await tester.pumpWidget(buildTestApp(const MainScreen()));
+      await tester.pumpWidget(buildTestApp(testMainScreen));
 
       await selectDestination(tester, 'Görevler');
 

@@ -11,7 +11,9 @@ Widget buildTestApp() {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: AppTheme.lightTheme,
-    home: const MainScreen(),
+    home: const MainScreen(
+      roommateScreen: Center(child: Text('Test Ev Arkadaşı Ekranı')),
+    ),
   );
 }
 
