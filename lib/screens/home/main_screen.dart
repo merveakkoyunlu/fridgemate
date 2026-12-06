@@ -6,19 +6,25 @@ import '../tasks/tasks_screen.dart';
 import '../shopping/shopping_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../roommate/roommate_screen.dart';
+import '../house/house_screen.dart';
 
 import 'home_screen.dart';
 
 class MainScreen extends StatelessWidget {
   final Widget roommateScreen;
+  final Widget houseScreen;
 
-  const MainScreen({super.key, this.roommateScreen = const RoommateScreen()});
+  const MainScreen({
+    super.key,
+    this.roommateScreen = const RoommateScreen(),
+    this.houseScreen = const HouseScreen(),
+  });
 
   @override
   Widget build(BuildContext context) {
     return MainNavigation(
       // Ana sayfa
-      homeScreen: const HomeScreen(),
+      homeScreen: HomeScreen(houseScreen: houseScreen),
 
       // Gorev yonetimi
       tasksScreen: const TasksScreen(),
