@@ -27,9 +27,9 @@ class UserService {
         .doc(uid)
         .snapshots(includeMetadataChanges: true)
         .where((snapshot) =>
-    !snapshot.metadata.hasPendingWrites &&
-        (snapshot.exists ||
+           !snapshot.metadata.hasPendingWrites &&
+            (snapshot.exists ||
             !snapshot.metadata.isFromCache))
-        .map((snapshot) => snapshot.exists);
+                .map((snapshot) => snapshot.exists);
   }
 }

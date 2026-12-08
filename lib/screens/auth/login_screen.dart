@@ -39,6 +39,8 @@ class _LoginScreenState extends State<LoginScreen> {
       await _authService.login(
         email: _emailController.text,
         password: _passwordController.text,
+      ).timeout(
+        const Duration(seconds: 15),
       );
 
       if (!mounted) return;

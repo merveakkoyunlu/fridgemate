@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/turkey_locations.dart';
 import '../../models/lifestyle_preferences.dart';
+import '../../models/roommate_search_preferences.dart';
 import '../../services/roommate_service.dart';
+
 import 'roommate_questionnaire_screen.dart';
 import 'roommate_results_screen.dart';
 import 'roommate_requests_screen.dart';
+import 'roommate_search_screen.dart';
 
 class RoommateScreen extends StatefulWidget {
   const RoommateScreen({super.key});
@@ -20,11 +24,22 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
   LifestylePreferences? _draft;
 
+  // Konum ve bütçe tercihleri
+  RoommateSearchPreferences? _searchPreferences;
+  RoommateSearchPreferences? _searchDraft;
+
   bool _isLoading = true;
   bool _isSaving = false;
   bool _hasError = false;
   bool _isPublished = false;
   bool _isChangingVisibility = false;
+
+  // Eşleşmeye katılma koşulları
+  bool get _canPublish =>
+      _preferences.isComplete &&
+      _draft == null &&
+      _searchPreferences != null &&
+      _searchDraft == null;
 
   @override
   void initState() {
@@ -42,12 +57,15 @@ class _RoommateScreenState extends State<RoommateScreen> {
     try {
       final preferences = await _roommateService.getPreferences();
 
+      final searchPreferences = await _roommateService.getSearchPreferences();
+
       final published = await _roommateService.isPublished();
 
       if (!mounted) return;
 
       setState(() {
         _preferences = preferences;
+        _searchPreferences = searchPreferences;
         _isPublished = published;
       });
     } catch (e) {
@@ -67,11 +85,10 @@ class _RoommateScreenState extends State<RoommateScreen> {
     }
   }
 
-  // Anket ekranını açar.
+  // Yaşam alışkanlığı anketini açar.
   Future<void> _openQuestionnaire() async {
     final result = await Navigator.push<LifestylePreferences>(
       context,
-
       MaterialPageRoute<LifestylePreferences>(
         builder: (context) => RoommateQuestionnaireScreen(
           initialPreferences: _draft ?? _preferences,
@@ -127,13 +144,74 @@ class _RoommateScreenState extends State<RoommateScreen> {
     }
   }
 
+  // YENİ: Arama tercihleri ekranını açar.
+  Future<void> _openSearchPreferences() async {
+    if (_isSaving || _isChangingVisibility) return;
+
+    final result = await Navigator.push<RoommateSearchPreferences>(
+      context,
+      MaterialPageRoute<RoommateSearchPreferences>(
+        builder: (context) => RoommateSearchScreen(
+          initialPreferences: _searchDraft ?? _searchPreferences,
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    await _saveSearchPreferences(result);
+  }
+
+  // YENİ: Arama tercihlerini Firebase'e kaydeder.
+  Future<void> _saveSearchPreferences(
+    RoommateSearchPreferences preferences,
+  ) async {
+    if (_isSaving || _isChangingVisibility) return;
+
+    setState(() {
+      _isSaving = true;
+      _searchDraft = preferences;
+    });
+
+    try {
+      await _roommateService.saveSearchPreferences(preferences);
+
+      if (!mounted) return;
+
+      setState(() {
+        _searchPreferences = preferences;
+        _searchDraft = null;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Arama tercihlerin kaydedildi.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      debugPrint('Arama tercihleri kaydetme hatası: $e');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Arama tercihleri kaydedilemedi. Tekrar deneyin.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
   // Eşleşmeye katılma veya ayrılma işlemi.
   Future<void> _togglePublication() async {
     if (_isChangingVisibility || _isSaving) return;
 
     final wasPublished = _isPublished;
 
-    if (!wasPublished && (!_preferences.isComplete || _draft != null)) {
+    if (!wasPublished && !_canPublish) {
       return;
     }
 
@@ -184,9 +262,12 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
   // Eşleşme sonuçlarını açar.
   void _openResults() {
+    if (!_isPublished || !_canPublish || _isSaving || _isChangingVisibility) {
+      return;
+    }
+
     Navigator.push(
       context,
-
       MaterialPageRoute(
         builder: (context) => RoommateResultsScreen(preferences: _preferences),
       ),
@@ -197,8 +278,117 @@ class _RoommateScreenState extends State<RoommateScreen> {
   void _openRequests() {
     Navigator.push(
       context,
-
       MaterialPageRoute(builder: (context) => const RoommateRequestsScreen()),
+    );
+  }
+
+  // YENİ: Arama tercihleri kartı
+  Widget _buildSearchPreferencesCard() {
+    final preferences = _searchPreferences;
+
+    final isBusy = _isSaving || _isChangingVisibility;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.location_on_outlined, color: Colors.teal),
+
+                SizedBox(width: 8),
+
+                Expanded(
+                  child: Text(
+                    'Arama Tercihlerim',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // Henüz tercih oluşturulmadıysa
+            if (preferences == null)
+              const Text(
+                'Şehir, ilçe, kira bütçesi ve '
+                'ev arama durumunu belirle.',
+              )
+            else ...[
+              // Konum bilgisi
+              Text(
+                'Konum: '
+                '${TurkeyLocations.cities[preferences.cityCode] ?? preferences.cityCode.toString()}, '
+                '${preferences.district ?? 'Tüm ilçeler'}',
+              ),
+
+              const SizedBox(height: 6),
+
+              // Bütçe bilgisi
+              Text(
+                'Aylık kişi başı kira: '
+                '${preferences.minBudget} - '
+                '${preferences.maxBudget} TL',
+              ),
+
+              const SizedBox(height: 6),
+
+              // Ev arama durumu
+              Text(
+                preferences.housingStatus == HousingStatus.hasHome
+                    ? 'Evim var, ev arkadaşı arıyorum.'
+                    : 'Ev ve ev arkadaşı arıyorum.',
+              ),
+            ],
+
+            const SizedBox(height: 12),
+
+            // Veri paylaşımı bilgilendirmesi
+            Text(
+              _isPublished
+                  ? 'Profilin eşleşmeye açık. Kaydettiğin '
+                        'arama tercihleri diğer kayıtlı '
+                        'kullanıcılarla paylaşılır.'
+                  : 'Arama tercihlerin, eşleşmeye '
+                        'katıldığında diğer kayıtlı '
+                        'kullanıcılarla paylaşılır.',
+              style: const TextStyle(fontSize: 12),
+            ),
+
+            const SizedBox(height: 12),
+
+            ElevatedButton.icon(
+              onPressed: isBusy ? null : _openSearchPreferences,
+
+              icon: const Icon(Icons.edit_outlined),
+
+              label: Text(
+                preferences == null && _searchDraft == null
+                    ? 'Arama Tercihlerimi Oluştur'
+                    : 'Arama Tercihlerimi Düzenle',
+              ),
+            ),
+
+            // Kaydetme başarısız olduğunda
+            if (_searchDraft != null && !_isSaving) ...[
+              const SizedBox(height: 8),
+
+              const Text('Kaydedilmemiş arama tercihlerin var.'),
+
+              TextButton(
+                onPressed: isBusy
+                    ? null
+                    : () => _saveSearchPreferences(_searchDraft!),
+
+                child: const Text('Tekrar Dene'),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -207,7 +397,6 @@ class _RoommateScreenState extends State<RoommateScreen> {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
 
@@ -231,8 +420,13 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
             Text(
               _isPublished
-                  ? 'Diğer kullanıcılar seni eşleşme '
-                        'sonuçlarında görebilir.'
+                  ? (_canPublish
+                        ? 'Diğer kullanıcılar seni eşleşme '
+                              'sonuçlarında görebilir.'
+                        : 'Profilin yayınlanmış. '
+                              'Eşleşmeleri görmek için eksik '
+                              'tercihlerini tamamla veya '
+                              'eşleşmeden ayrıl.')
                   : 'Eşleşmeye katılarak uyumlu '
                         'kişilerle tanışabilirsin.',
             ),
@@ -240,20 +434,31 @@ class _RoommateScreenState extends State<RoommateScreen> {
             const SizedBox(height: 8),
 
             const Text(
-              'Eşleşmeye katıldığında adın ve yaşam '
-              'tercihlerin diğer kayıtlı kullanıcılarla '
-              'paylaşılır.',
+              'Eşleşmeye katıldığında adın, yaşam '
+              'alışkanlıkların, şehir, ilçe, kira '
+              'bütçen ve ev arama durumun diğer '
+              'kayıtlı kullanıcılarla paylaşılır.',
 
               style: TextStyle(fontSize: 12),
             ),
 
             const SizedBox(height: 16),
 
+            // Eksik tercihler varsa bilgilendir
+            if (!_isPublished && !_canPublish) ...[
+              const Text(
+                'Eşleşmeye katılmak için yaşam ve '
+                'arama tercihlerini tamamlayıp kaydet.',
+              ),
+
+              const SizedBox(height: 12),
+            ],
+
             ElevatedButton(
               onPressed:
                   _isChangingVisibility ||
                       _isSaving ||
-                      (!_isPublished && _draft != null)
+                      (!_isPublished && !_canPublish)
                   ? null
                   : _togglePublication,
 
@@ -275,10 +480,12 @@ class _RoommateScreenState extends State<RoommateScreen> {
   Widget build(BuildContext context) {
     final isBusy = _isSaving || _isChangingVisibility;
 
+    // Yükleme ekranı
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // Hata ekranı
     if (_hasError) {
       return Center(
         child: Column(
@@ -305,6 +512,7 @@ class _RoommateScreenState extends State<RoommateScreen> {
       );
     }
 
+    // Ana ev arkadaşı ekranı
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -321,6 +529,7 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
             const SizedBox(height: 20),
 
+            // Yaşam alışkanlığı anketi kartı
             Container(
               padding: const EdgeInsets.all(24),
 
@@ -383,7 +592,7 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
             const SizedBox(height: 20),
 
-            // Tamamlanan profil bilgisi
+            // Yaşam alışkanlıkları tamamlandıysa
             if (_preferences.isComplete && _draft == null)
               const Card(
                 child: ListTile(
@@ -395,7 +604,7 @@ class _RoommateScreenState extends State<RoommateScreen> {
                 ),
               ),
 
-            // Kaydedilemeyen tercihler
+            // Yaşam tercihleri kaydedilemediyse
             if (_draft != null && !_isSaving)
               Card(
                 child: ListTile(
@@ -413,13 +622,18 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
             const SizedBox(height: 20),
 
-            if (_preferences.isComplete || _isPublished)
-              _buildPublicationCard(),
+            // YENİ: Arama tercihleri kartı
+            _buildSearchPreferencesCard(),
 
             const SizedBox(height: 20),
 
-            // Eşleşme sonuçları butonu
-            if (_isPublished && _preferences.isComplete && _draft == null)
+            // Eşleşmeye katılma kartı
+            _buildPublicationCard(),
+
+            const SizedBox(height: 20),
+
+            // Eşleşme sonuçlarını görüntüle
+            if (_isPublished && _canPublish)
               ElevatedButton.icon(
                 onPressed: isBusy ? null : _openResults,
 
@@ -434,7 +648,7 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
             const SizedBox(height: 12),
 
-            // Tanışma istekleri butonu
+            // Tanışma istekleri
             OutlinedButton.icon(
               onPressed: isBusy ? null : _openRequests,
 
@@ -449,6 +663,7 @@ class _RoommateScreenState extends State<RoommateScreen> {
 
             const SizedBox(height: 24),
 
+            // Bilgilendirme bölümü
             const Text(
               'Nasıl Çalışır?',
 
@@ -460,15 +675,32 @@ class _RoommateScreenState extends State<RoommateScreen> {
             const Card(
               child: ListTile(
                 leading: Icon(Icons.assignment_outlined),
+
                 title: Text('Anketi Doldur'),
+
                 subtitle: Text('Yaşam alışkanlıklarını belirle.'),
               ),
             ),
 
             const Card(
               child: ListTile(
+                leading: Icon(Icons.location_on_outlined),
+
+                title: Text('Arama Tercihlerini Belirle'),
+
+                subtitle: Text(
+                  'Konumunu, bütçeni ve ev arama '
+                  'durumunu seç.',
+                ),
+              ),
+            ),
+
+            const Card(
+              child: ListTile(
                 leading: Icon(Icons.calculate_outlined),
+
                 title: Text('Uyumunu Hesapla'),
+
                 subtitle: Text('Sana uygun kişilerle eşleş.'),
               ),
             ),
@@ -476,7 +708,9 @@ class _RoommateScreenState extends State<RoommateScreen> {
             const Card(
               child: ListTile(
                 leading: Icon(Icons.people_outline),
+
                 title: Text('Ev Arkadaşını Bul'),
+
                 subtitle: Text(
                   'Uyumlu kişileri incele ve '
                   'tanışma isteği gönder.',
