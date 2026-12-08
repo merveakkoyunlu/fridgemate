@@ -62,6 +62,79 @@ service cloud.firestore {
         && days.toSet().size() == days.size();
     }
 
+    // Ev arkadaşı arama tercihlerinin doğrulanması.
+    function validSearchPreferences(p) {
+      return p is map
+
+        && p.keys().hasAll([
+          'cityCode',
+          'district',
+          'minBudget',
+          'maxBudget',
+          'housingStatus'
+        ])
+
+        && p.keys().hasOnly([
+          'cityCode',
+          'district',
+          'minBudget',
+          'maxBudget',
+          'housingStatus'
+        ])
+
+        && p.cityCode is int
+        && p.cityCode >= 1
+        && p.cityCode <= 81
+
+        && (
+          p.district == null
+          || (
+            p.district is string
+            && p.district.trim().size() > 0
+            && p.district.size() <= 100
+          )
+        )
+
+        && p.minBudget is int
+        && p.maxBudget is int
+        && p.minBudget >= 0
+        && p.maxBudget > 0
+        && p.minBudget <= p.maxBudget
+
+        && p.housingStatus in [
+          'hasHome',
+          'lookingForHome'
+        ];
+    }
+    // Yayınlanan ev arkadaşı profilinin belge yolu.
+    function roommateProfilePath(userId) {
+      return /databases/$(database)/documents/roommateProfiles/$(userId);
+    }
+
+    // Arama tercihlerindeki değişiklikleri doğrular.
+    function validSearchPreferencesUpdate(userId) {
+      return !request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasAny(['searchPreferences'])
+
+        || (
+          'searchPreferences' in request.resource.data
+
+          && validSearchPreferences(
+            request.resource.data.searchPreferences
+          )
+
+          && (
+            !existsAfter(roommateProfilePath(userId))
+
+            || getAfter(
+              roommateProfilePath(userId)
+            ).data.searchPreferences
+              == request.resource.data.searchPreferences
+          )
+        );
+    }
 
     // Kullanıcının mevcut ev üyeliği korunur.
     // İlk üyelik yalnızca yeni üyelik belgesiyle
@@ -161,96 +234,148 @@ service cloud.firestore {
     // 1. KULLANICI PROFİLİ
     // =========================================
 
+
     match /users/{userId} {
 
       allow read: if isSelf(userId);
 
-      // Yeni kullanıcı profili ev üyeliği olmadan
-      // oluşturulmalıdır.
-
+      // Yeni kullanıcı profili oluşturma.
       allow create: if isSelf(userId)
 
         && request.resource.data.uid == userId
 
         && request.resource.data.get('houseId', null)
-          == null;
+          == null
 
+        && (
+          !('searchPreferences' in request.resource.data)
 
-      // Mevcut profil güncellemeleri korunur.
-      // Ev kimliği ve müsaitlik bilgileri doğrulanır.
+          || validSearchPreferences(
+            request.resource.data.searchPreferences
+          )
+        );
 
+      // Kullanıcı profilini güncelleme.
       allow update: if isSelf(userId)
 
         && request.resource.data.uid == userId
 
         && validHouseIdUpdate(userId)
 
-        && validProfileAvailabilityUpdate(userId);
+        && validProfileAvailabilityUpdate(userId)
+
+        && validSearchPreferencesUpdate(userId);
     }
+
 
 
     // =========================================
     // 2. EV ARKADAŞI EŞLEŞTİRME PROFİLİ
     // =========================================
 
+
     match /roommateProfiles/{userId} {
 
-      allow read: if request.auth != null;
+      // Giriş yapan kullanıcılar yayınlanan profilleri okuyabilir.
+      allow read: if signedIn();
 
-      allow create, update: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.uid == userId
+      // Yaşam tarzı tercihlerinin ve profil bilgilerinin kontrolü.
+      function validRoommateProfile() {
+        return isSelf(userId)
 
-        && request.resource.data.keys().hasAll([
-          'uid',
-          'displayName',
-          'preferences',
-          'updatedAt'
-        ])
+          && request.resource.data.uid == userId
 
-        && request.resource.data.keys().hasOnly([
-          'uid',
-          'displayName',
-          'preferences',
-          'updatedAt'
-        ])
+          && request.resource.data.keys().hasAll([
+            'uid',
+            'displayName',
+            'preferences',
+            'updatedAt'
+          ])
 
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() > 0
+          && request.resource.data.keys().hasOnly([
+            'uid',
+            'displayName',
+            'preferences',
+            'searchPreferences',
+            'updatedAt'
+          ])
 
-        && request.resource.data.updatedAt == request.time
+          && request.resource.data.displayName is string
 
-        && request.resource.data.preferences ==
-          getAfter(
-            /databases/$(database)/documents/users/$(userId)
-          ).data.preferences
+          && request.resource.data.displayName.size() > 0
 
-        && request.resource.data.preferences.keys().hasOnly([
-          'cleanliness',
-          'sleepNoise',
-          'guests',
-          'smoking',
-          'sharedShopping'
-        ])
+          && request.resource.data.updatedAt == request.time
 
-        && request.resource.data.preferences.cleanliness
-          in ['relaxed', 'balanced', 'strict']
+          && request.resource.data.preferences ==
+            getAfter(userPath(userId)).data.preferences
 
-        && request.resource.data.preferences.sleepNoise
-          in ['earlyQuiet', 'lateActive', 'flexible']
+          && request.resource.data.preferences is map
 
-        && request.resource.data.preferences.guests
-          in ['rarely', 'sometimes', 'often']
+          && request.resource.data.preferences.keys().hasOnly([
+            'cleanliness',
+            'sleepNoise',
+            'guests',
+            'smoking',
+            'sharedShopping'
+          ])
 
-        && request.resource.data.preferences.smoking
-          in ['noSmoking', 'smokingAllowed']
+          && request.resource.data.preferences.cleanliness
+            in ['relaxed', 'balanced', 'strict']
 
-        && request.resource.data.preferences.sharedShopping
-          in ['individual', 'shared', 'flexible'];
+          && request.resource.data.preferences.sleepNoise
+            in ['earlyQuiet', 'lateActive', 'flexible']
 
-      allow delete: if request.auth != null
-        && request.auth.uid == userId;
-    }
+          && request.resource.data.preferences.guests
+            in ['rarely', 'sometimes', 'often']
+
+          && request.resource.data.preferences.smoking
+            in ['noSmoking', 'smokingAllowed']
+
+          && request.resource.data.preferences.sharedShopping
+            in ['individual', 'shared', 'flexible'];
+      }
+
+  // Konum, bütçe ve ev arama tercihlerinin kontrolü.
+  function validPublishedSearchPreferences() {
+    return 'searchPreferences' in request.resource.data
+
+      && validSearchPreferences(
+        request.resource.data.searchPreferences
+      )
+
+      && request.resource.data.searchPreferences ==
+        getAfter(userPath(userId)).data.searchPreferences;
+  }
+
+  // Eski yayınlanmış profiller için geçiş kontrolü.
+  function legacyProfileUpdate() {
+    return !('searchPreferences' in resource.data)
+
+      && !('searchPreferences' in request.resource.data)
+
+      && !(
+        'searchPreferences' in
+        getAfter(userPath(userId)).data
+      );
+  }
+
+  // Yeni profil yayınlama.
+  allow create: if validRoommateProfile()
+
+    && validPublishedSearchPreferences();
+
+  // Mevcut profili güncelleme.
+  allow update: if validRoommateProfile()
+
+    && (
+      validPublishedSearchPreferences()
+      || legacyProfileUpdate()
+    );
+
+  // Kullanıcı yalnızca kendi profilini yayından kaldırabilir.
+  allow delete: if isSelf(userId);
+}
+
 
 
     // =========================================
@@ -345,6 +470,63 @@ service cloud.firestore {
         && request.auth.uid == resource.data.senderId
         && resource.data.status == 'pending';
     }
+
+
+    // =========================================
+    // ÖZEL MESAJLAŞMA
+    // =========================================
+
+    match /roommateRequests/{requestId}/messages/{messageId} {
+
+      // Kullanıcının sohbet erişim yetkisini kontrol eder.
+      function canAccessChat() {
+        let parentRequest = get(
+          /databases/$(database)/documents/roommateRequests/$(requestId)
+        );
+
+        return signedIn()
+
+          && parentRequest.data.status == 'accepted'
+
+          && (
+            request.auth.uid == parentRequest.data.senderId
+
+            || request.auth.uid == parentRequest.data.receiverId
+          );
+      }
+
+      // Yalnızca sohbetin iki tarafı mesajları okuyabilir.
+      allow read: if canAccessChat();
+
+      // Kullanıcı yalnızca kendi adına mesaj gönderebilir.
+      allow create: if canAccessChat()
+
+        && request.resource.data.keys().hasAll([
+          'senderId',
+          'text',
+          'createdAt'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'senderId',
+          'text',
+          'createdAt'
+        ])
+
+        && request.resource.data.senderId == request.auth.uid
+
+        && request.resource.data.text is string
+
+        && request.resource.data.text.trim().size() > 0
+
+        && request.resource.data.text.size() <= 1000
+
+        && request.resource.data.createdAt == request.time;
+
+      // Gönderilen mesajlar değiştirilemez ve silinemez.
+      allow update, delete: if false;
+    }
+
 
 
     // =========================================

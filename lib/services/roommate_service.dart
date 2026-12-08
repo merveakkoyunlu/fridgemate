@@ -1,9 +1,10 @@
-import '../models/roommate_profile.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/lifestyle_preferences.dart';
-import '../models/user_model.dart';
+import '../models/roommate_profile.dart';
+import '../models/roommate_search_preferences.dart';
 
 class RoommateService {
   final FirebaseFirestore _firestore =
@@ -11,61 +12,93 @@ class RoommateService {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Oturum açmış kullanıcının UID bilgisi
-  String get _currentUserId {
+  // Oturum açmış kullanıcının ID bilgisi
+  String get _uid {
     final user = _auth.currentUser;
 
     if (user == null) {
-      throw StateError('Kullanıcı oturum açmamış.');
+      throw StateError('Oturum açılmamış.');
     }
 
     return user.uid;
   }
 
-  // Kullanıcının yaşam tercihlerini getirir.
+  // Kullanıcının yaşam alışkanlıklarını getir
   Future<LifestylePreferences> getPreferences() async {
-    final document = await _firestore
+    final snapshot = await _firestore
         .collection('users')
-        .doc(_currentUserId)
+        .doc(_uid)
         .get();
 
-    final user = UserModel.fromDocument(document);
+    final data = snapshot.data();
 
-    return user.preferences;
+    if (data == null) {
+      throw StateError('Kullanıcı profili bulunamadı.');
+    }
+
+    final rawPreferences = data['preferences'];
+
+    if (rawPreferences is! Map<String, dynamic>) {
+      return const LifestylePreferences();
+    }
+
+    return LifestylePreferences.fromMap(rawPreferences);
   }
 
-  // Yaşam tercihlerini kaydeder.
+  // YENİ: Arama tercihlerini getir
+  Future<RoommateSearchPreferences?>
+  getSearchPreferences() async {
+
+    final snapshot = await _firestore
+        .collection('users')
+        .doc(_uid)
+        .get();
+
+    final data = snapshot.data();
+
+    if (data == null) {
+      throw StateError('Kullanıcı profili bulunamadı.');
+    }
+
+    final rawPreferences = data['searchPreferences'];
+
+    if (rawPreferences == null) {
+      return null;
+    }
+
+    return RoommateSearchPreferences.fromMap(
+      Map<String, dynamic>.from(rawPreferences as Map),
+    );
+  }
+
+  // Yaşam alışkanlıklarını kaydet
   Future<void> savePreferences(
       LifestylePreferences preferences,
       ) async {
+
     if (!preferences.isComplete) {
-      throw ArgumentError(
-        'Bütün yaşam tercihleri tamamlanmalıdır.',
-      );
+      throw ArgumentError('Tüm tercihler tamamlanmalıdır.');
     }
 
-    final uid = _currentUserId;
+    final uid = _uid;
 
-    final userRef = _firestore
-        .collection('users')
-        .doc(uid);
+    final userRef =
+    _firestore.collection('users').doc(uid);
 
-    final profileRef = _firestore
-        .collection('roommateProfiles')
-        .doc(uid);
+    final profileRef =
+    _firestore.collection('roommateProfiles').doc(uid);
 
     await _firestore.runTransaction((transaction) async {
-      final profile = await transaction.get(profileRef);
 
-      // Özel kullanıcı profilini güncelle.
+      final profileSnapshot =
+      await transaction.get(profileRef);
+
       transaction.update(userRef, {
         'preferences': preferences.toMap(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      // Kullanıcı eşleşmeye katılmışsa
-      // paylaşılabilir profilini de güncelle.
-      if (profile.exists) {
+      if (profileSnapshot.exists) {
         transaction.update(profileRef, {
           'preferences': preferences.toMap(),
           'updatedAt': FieldValue.serverTimestamp(),
@@ -74,60 +107,137 @@ class RoommateService {
     });
   }
 
-  // Kullanıcı eşleşmeye katılmış mı?
-  Future<bool> isPublished() async {
-    final document = await _firestore
-        .collection('roommateProfiles')
-        .doc(_currentUserId)
-        .get();
+  // YENİ: Konum ve bütçe tercihlerini kaydet
+  Future<void> saveSearchPreferences(
+      RoommateSearchPreferences preferences,
+      ) async {
 
-    return document.exists;
-  }
+    final uid = _uid;
 
-  // Kullanıcıyı eşleşme sistemine dahil eder.
-  Future<void> publishProfile() async {
-    final uid = _currentUserId;
+    final userRef =
+    _firestore.collection('users').doc(uid);
 
-    final userRef = _firestore
-        .collection('users')
-        .doc(uid);
-
-    final profileRef = _firestore
-        .collection('roommateProfiles')
-        .doc(uid);
+    final profileRef =
+    _firestore.collection('roommateProfiles').doc(uid);
 
     await _firestore.runTransaction((transaction) async {
-      final document = await transaction.get(userRef);
 
-      final user = UserModel.fromDocument(document);
+      final profileSnapshot =
+      await transaction.get(profileRef);
 
-      if (!user.hasCompletePreferences) {
+      // Özel kullanıcı profilini güncelle
+      transaction.update(userRef, {
+        'searchPreferences': preferences.toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      // Kullanıcı eşleşmeye açıksa yayınlanan profili de güncelle
+      if (profileSnapshot.exists) {
+        transaction.update(profileRef, {
+          'searchPreferences': preferences.toMap(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  // Kullanıcının eşleşmeye katılıp katılmadığını kontrol et
+  Future<bool> isPublished() async {
+
+    final snapshot = await _firestore
+        .collection('roommateProfiles')
+        .doc(_uid)
+        .get();
+
+    return snapshot.exists;
+  }
+
+  // Ev arkadaşı profilini yayınla
+  Future<void> publishProfile() async {
+
+    final uid = _uid;
+
+    final userRef =
+    _firestore.collection('users').doc(uid);
+
+    final profileRef =
+    _firestore.collection('roommateProfiles').doc(uid);
+
+    await _firestore.runTransaction((transaction) async {
+
+      final userSnapshot =
+      await transaction.get(userRef);
+
+      final data = userSnapshot.data();
+
+      if (data == null) {
+        throw StateError('Kullanıcı profili bulunamadı.');
+      }
+
+      final rawPreferences = data['preferences'];
+      final rawSearchPreferences = data['searchPreferences'];
+
+      if (rawPreferences is! Map<String, dynamic>) {
         throw StateError(
-          'Önce yaşam tercihleri tamamlanmalıdır.',
+          'Önce yaşam alışkanlığı anketini tamamlayın.',
         );
       }
 
+      final preferences =
+      LifestylePreferences.fromMap(rawPreferences);
+
+      if (!preferences.isComplete) {
+        throw StateError(
+          'Yaşam alışkanlığı tercihleri eksik.',
+        );
+      }
+
+      // Arama tercihleri artık zorunlu
+      if (rawSearchPreferences == null) {
+        throw StateError(
+          'Önce konum ve bütçe tercihlerini tamamlayın.',
+        );
+      }
+
+      final searchPreferences =
+      RoommateSearchPreferences.fromMap(
+        Map<String, dynamic>.from(
+          rawSearchPreferences as Map,
+        ),
+      );
+
+      final firstName = data['firstName'];
+
+      if (firstName is! String ||
+          firstName.trim().isEmpty) {
+        throw StateError('Kullanıcı adı bulunamadı.');
+      }
+
+      // Eşleşmeye açık profil
       transaction.set(profileRef, {
         'uid': uid,
-        'displayName': user.firstName,
-        'preferences': user.preferences.toMap(),
+        'displayName': firstName.trim(),
+        'preferences': preferences.toMap(),
+        'searchPreferences': searchPreferences.toMap(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     });
   }
 
-  // Kullanıcıyı eşleşme sisteminden çıkarır.
+  // Eşleşmeden ayrıl
   Future<void> unpublishProfile() async {
+
     await _firestore
         .collection('roommateProfiles')
-        .doc(_currentUserId)
+        .doc(_uid)
         .delete();
   }
 
+  // Eşleşmeye açık kullanıcıları getir
+  Future<List<RoommateProfile>>
+  getAvailableProfiles() async {
 
-// Eşleşmeye açık diğer kullanıcıları getirir.
-  Future<List<RoommateProfile>> getAvailableProfiles() async {
-    final uid = _currentUserId;
+    final uid = _uid;
 
     final snapshot = await _firestore
         .collection('roommateProfiles')
@@ -137,27 +247,36 @@ class RoommateService {
 
     for (final document in snapshot.docs) {
 
-      // Kullanıcının kendisiyle eşleşmesini engeller.
+      // Kullanıcının kendisini listeleme
       if (document.id == uid) {
         continue;
       }
 
       try {
-        final profile = RoommateProfile.fromMap(
-          document.data(),
-        );
+        final profile =
+        RoommateProfile.fromMap(document.data());
 
-        // Geçersiz ve eksik profilleri dahil etmez.
-        if (profile.uid == document.id &&
-            profile.preferences.isComplete) {
-          profiles.add(profile);
+        if (profile.uid != document.id) {
+          continue;
         }
-      } on FormatException {
+
+        if (!profile.preferences.isComplete) {
+          continue;
+        }
+
+        // Konum ve bütçe tercihleri eksik olanları listeleme
+        if (!profile.hasSearchPreferences) {
+          continue;
+        }
+
+        profiles.add(profile);
+
+      } catch (_) {
+        // Geçersiz profil kayıtlarını atla
         continue;
       }
     }
 
     return profiles;
   }
-
 }
