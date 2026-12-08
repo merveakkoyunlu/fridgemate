@@ -5,12 +5,13 @@ import 'package:fridgemate/core/theme/app_theme.dart';
 import 'package:fridgemate/core/navigation/main_navigation.dart';
 import 'package:fridgemate/screens/home/main_screen.dart';
 
-// Firebase baglantisi gerektirmeyen test ana ekrani
+// Firebase baglantisi gerektirmeyen test ana ekrani.
 const testMainScreen = MainScreen(
   roommateScreen: Center(child: Text('Test Ev Arkadaşı Ekranı')),
+  tasksScreen: Center(child: Text('Test Görev Ekranı')),
 );
 
-// Navigasyon testleri icin uygulama
+// Navigasyon testleri icin uygulama.
 Widget buildTestApp(Widget child) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -19,7 +20,7 @@ Widget buildTestApp(Widget child) {
   );
 }
 
-// Alt menudeki ilgili secenegi bul
+// Alt menudeki ilgili secenegi bul.
 Finder findDestination(String label) {
   return find.descendant(
     of: find.byType(NavigationBar),
@@ -27,13 +28,13 @@ Finder findDestination(String label) {
   );
 }
 
-// Alt menuden ekran degistir
+// Alt menuden ekran degistir.
 Future<void> selectDestination(WidgetTester tester, String label) async {
   await tester.tap(findDestination(label));
   await tester.pumpAndSettle();
 }
 
-// Secili navigasyon indeksini al
+// Secili navigasyon indeksini al.
 int selectedIndex(WidgetTester tester) {
   return tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
 }
@@ -77,7 +78,7 @@ void main() {
 
       expect(selectedIndex(tester), 1);
 
-      expect(find.text('Görev Yönetimi').hitTestable(), findsOneWidget);
+      expect(find.text('Test Görev Ekranı').hitTestable(), findsOneWidget);
     });
 
     // TEST 4
@@ -192,10 +193,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Baska bir ekrana gec
+      // Baska bir ekrana gec.
       await selectDestination(tester, 'Alışveriş');
 
-      // Gorevler ekranina geri don
+      // Gorevler ekranina geri don.
       await selectDestination(tester, 'Görevler');
 
       final editableText = tester.widget<EditableText>(
@@ -205,7 +206,7 @@ void main() {
         ),
       );
 
-      // Yazilan metnin korundugunu kontrol et
+      // Yazilan metnin korundugunu kontrol et.
       expect(editableText.controller.text, 'Mutfağı temizle');
 
       expect(selectedIndex(tester), 1);

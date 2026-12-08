@@ -38,6 +38,8 @@ Widget buildTestApp() {
     home: MainScreen(
       roommateScreen: const Center(child: Text('Test Ev Arkadaşı Ekranı')),
 
+      tasksScreen: const Center(child: Text('Test Görev Ekranı')),
+
       houseScreen: HouseScreen(
         houseService: FakeHouseService(),
         currentUserId: 'test-user',

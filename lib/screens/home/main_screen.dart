@@ -13,11 +13,13 @@ import 'home_screen.dart';
 class MainScreen extends StatelessWidget {
   final Widget roommateScreen;
   final Widget houseScreen;
+  final Widget tasksScreen;
 
   const MainScreen({
     super.key,
     this.roommateScreen = const RoommateScreen(),
     this.houseScreen = const HouseScreen(),
+    this.tasksScreen = const TasksScreen(),
   });
 
   @override
@@ -27,7 +29,7 @@ class MainScreen extends StatelessWidget {
       homeScreen: HomeScreen(houseScreen: houseScreen),
 
       // Gorev yonetimi
-      tasksScreen: const TasksScreen(),
+      tasksScreen: tasksScreen,
 
       // Alisveris yonetimi
       shoppingScreen: const ShoppingScreen(),

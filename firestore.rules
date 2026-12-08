@@ -616,7 +616,291 @@ service cloud.firestore {
 
         allow delete: if false;
       }
-    }
 
+          // =========================================
+          // 7. GÖREV YÖNETİMİ
+          // =========================================
+
+          match /tasks/{taskId} {
+
+            // Görev belgesinin zorunlu alanları.
+            function taskFields() {
+              return [
+                'title',
+                'description',
+                'weight',
+                'dueDate',
+                'assignedTo',
+                'assignedAt',
+                'createdBy',
+                'status',
+                'createdAt',
+                'updatedAt',
+                'completedAt',
+                'completedBy'
+              ];
+            }
+
+            // Temel görev bilgilerinin doğrulanması.
+            function validTaskFields(data) {
+              return data.keys().hasAll(taskFields())
+                && data.keys().hasOnly(taskFields())
+
+                && data.title is string
+                && data.title.trim().size() > 0
+                && data.title.size() <= 100
+
+                && data.description is string
+                && data.description.size() <= 500
+
+                && data.weight is int
+                && data.weight >= 1
+                && data.weight <= 5
+
+                && data.dueDate is timestamp
+
+                && data.createdBy is string
+                && data.createdBy.size() > 0
+
+                && data.status in [
+                  'pending',
+                  'completed'
+                ]
+
+                && data.createdAt is timestamp
+                && data.updatedAt is timestamp
+
+                && data.updatedAt >= data.createdAt;
+            }
+
+            // Görev yalnızca aynı evdeki bir üyeye
+            // atanabilir.
+            function validTaskAssignment(data) {
+              return (
+                  data.assignedTo == null
+                  && data.assignedAt == null
+                )
+
+                || (
+                  data.assignedTo is string
+                  && data.assignedTo.matches('^[^/]+$')
+
+                  && data.assignedAt is timestamp
+
+                  && data.assignedAt >= data.createdAt
+                  && data.assignedAt <= request.time
+
+                  && exists(
+                    memberPath(
+                      houseId,
+                      data.assignedTo
+                    )
+                  )
+                );
+            }
+
+            // Bekleyen görevde tamamlanma bilgileri
+            // bulunmamalıdır.
+            function validPendingTask(data) {
+              return data.status == 'pending'
+                && data.completedAt == null
+                && data.completedBy == null;
+            }
+
+            // Tamamlanmış görevde atama ve tamamlama
+            // bilgileri tutarlı olmalıdır.
+            function validCompletedTask(data) {
+              return data.status == 'completed'
+
+                && data.assignedTo is string
+                && data.assignedAt is timestamp
+
+                && data.completedBy == data.assignedTo
+                && data.completedAt is timestamp
+
+                && data.completedAt >= data.assignedAt
+                && data.completedAt == request.time;
+            }
+
+            // Görevi oluşturan kullanıcı veya
+            // ev yöneticisi görevi yönetebilir.
+            function canManageTask() {
+              return isHouseMember(houseId)
+
+                && (
+                  resource.data.createdBy
+                    == request.auth.uid
+
+                  || isHouseOwner(houseId)
+                );
+            }
+
+            // Atama değiştiğinde sunucu zamanı kullanılır.
+            // Atanan kişi değişmediyse eski tarih korunur.
+            function validAssignmentUpdate() {
+              let oldData = resource.data;
+              let newData = request.resource.data;
+
+              return (
+                  oldData.assignedTo == newData.assignedTo
+
+                  && oldData.assignedAt
+                    == newData.assignedAt
+                )
+
+                || (
+                  oldData.assignedTo != newData.assignedTo
+
+                  && (
+                    (
+                      newData.assignedTo == null
+                      && newData.assignedAt == null
+                    )
+
+                    || (
+                      newData.assignedTo is string
+                      && newData.assignedAt == request.time
+                    )
+                  )
+                );
+            }
+
+            // =====================================
+            // GÖREVLERİ OKUMA
+            // =====================================
+
+            allow read: if isHouseMember(houseId);
+
+
+            // =====================================
+            // YENİ GÖREV OLUŞTURMA
+            // =====================================
+
+            allow create: if isHouseMember(houseId)
+
+              && validTaskFields(
+                request.resource.data
+              )
+
+              && validTaskAssignment(
+                request.resource.data
+              )
+
+              && validPendingTask(
+                request.resource.data
+              )
+
+              && request.resource.data.createdBy
+                == request.auth.uid
+
+              && request.resource.data.createdAt
+                == request.time
+
+              && request.resource.data.updatedAt
+                == request.time
+
+              && (
+                request.resource.data.assignedTo == null
+
+                || request.resource.data.assignedAt
+                  == request.time
+              );
+
+
+            // =====================================
+            // BEKLEYEN GÖREVİ DÜZENLEME VE ATAMA
+            // =====================================
+
+            allow update: if canManageTask()
+
+              && resource.data.status == 'pending'
+
+              && validTaskFields(
+                request.resource.data
+              )
+
+              && validTaskAssignment(
+                request.resource.data
+              )
+
+              && validPendingTask(
+                request.resource.data
+              )
+
+              && validAssignmentUpdate()
+
+              && request.resource.data.updatedAt
+                == request.time
+
+              && request.resource.data
+                .diff(resource.data)
+                .affectedKeys()
+                .hasOnly([
+                  'title',
+                  'description',
+                  'weight',
+                  'dueDate',
+                  'assignedTo',
+                  'assignedAt',
+                  'updatedAt'
+                ]);
+
+
+            // =====================================
+            // GÖREVİ TAMAMLAMA
+            // =====================================
+
+            // Yalnızca görevin atandığı kullanıcı
+            // görevi tamamlayabilir.
+
+            allow update: if isHouseMember(houseId)
+
+              && resource.data.status == 'pending'
+
+              && resource.data.assignedTo
+                == request.auth.uid
+
+              && validTaskFields(
+                request.resource.data
+              )
+
+              && validTaskAssignment(
+                request.resource.data
+              )
+
+              && validCompletedTask(
+                request.resource.data
+              )
+
+              && request.resource.data.completedBy
+                == request.auth.uid
+
+              && request.resource.data.updatedAt
+                == request.time
+
+              && request.resource.data
+                .diff(resource.data)
+                .affectedKeys()
+                .hasOnly([
+                  'status',
+                  'completedAt',
+                  'completedBy',
+                  'updatedAt'
+                ]);
+
+
+            // =====================================
+            // BEKLEYEN GÖREVİ SİLME
+            // =====================================
+
+            // Tamamlanan görevler geçmiş iş yükü ve
+            // adalet skoru hesaplamaları için korunur.
+
+            allow delete: if canManageTask()
+
+              && resource.data.status == 'pending';
+
+          }
+    }
   }
 }
