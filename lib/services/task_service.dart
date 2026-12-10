@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../algorithms/smart_task_assignment.dart';
+import '../models/house_member_model.dart';
 import '../models/task_model.dart';
 
 // Gorev yonetimi islemlerine ozel hata sinifi.
@@ -11,6 +13,14 @@ class TaskServiceException implements Exception {
 
   @override
   String toString() => message;
+}
+
+// Kullanici onayina sunulan gorev ve atama onerisi.
+class SmartAssignmentPreview {
+  final TaskModel task;
+  final SmartAssignmentResult result;
+
+  const SmartAssignmentPreview({required this.task, required this.result});
 }
 
 class TaskService {
@@ -605,5 +615,358 @@ class TaskService {
         transaction.delete(taskRef);
       },
     );
+  }
+
+  // ==================================================
+  // 15. AKILLI GOREV ATAMA
+  // ==================================================
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _readSmartCollection(
+    CollectionReference<Map<String, dynamic>> collection,
+  ) async {
+    final snapshot = await collection.get(
+      const GetOptions(source: Source.server),
+    );
+
+    if (snapshot.metadata.hasPendingWrites || snapshot.metadata.isFromCache) {
+      throw const TaskServiceException(
+        'Veriler henüz sunucu ile eşitlenmedi. Lütfen tekrar deneyin.',
+      );
+    }
+
+    return snapshot;
+  }
+
+  // Sunucu ve cihaz saati arasindaki kucuk farklari giderir.
+  DateTime _smartReferenceTime(Iterable<TaskModel> tasks) {
+    final deviceTime = DateTime.now();
+
+    var referenceTime = deviceTime;
+
+    const maxClockDifference = Duration(seconds: 30);
+
+    for (final task in tasks) {
+      final serverDates = <DateTime?>[
+        task.createdAt,
+        task.updatedAt,
+        task.assignedAt,
+        task.completedAt,
+      ];
+
+      for (final serverDate in serverDates) {
+        if (serverDate == null) {
+          continue;
+        }
+
+        if (serverDate.isAfter(deviceTime.add(maxClockDifference))) {
+          throw const TaskServiceException(
+            'Cihaz saati ile sunucu saati uyumsuz. '
+            'Lütfen tarih ve saat ayarlarını kontrol edin.',
+          );
+        }
+
+        if (serverDate.isAfter(referenceTime)) {
+          referenceTime = serverDate;
+        }
+      }
+    }
+
+    return referenceTime;
+  }
+
+  bool _sameInstant(DateTime? first, DateTime? second) {
+    if (first == null || second == null) {
+      return first == null && second == null;
+    }
+
+    return first.isAtSameMomentAs(second);
+  }
+
+  bool _sameSmartTask(TaskModel first, TaskModel second) {
+    return first.id == second.id &&
+        first.houseId == second.houseId &&
+        first.title == second.title &&
+        first.description == second.description &&
+        first.weight == second.weight &&
+        first.dueDate.isAtSameMomentAs(second.dueDate) &&
+        first.createdBy == second.createdBy &&
+        first.status == second.status &&
+        first.assignedTo == second.assignedTo &&
+        _sameInstant(first.assignedAt, second.assignedAt) &&
+        _sameInstant(first.createdAt, second.createdAt) &&
+        _sameInstant(first.updatedAt, second.updatedAt);
+  }
+
+  bool _sameAvailableDays(List<int> first, List<int> second) {
+    return first.length == second.length && first.toSet().containsAll(second);
+  }
+
+  // Kullaniciya gosterilen onerinin degismedigini kontrol eder.
+  bool _sameRecommendation(
+    AssignmentCandidate first,
+    AssignmentCandidate second,
+  ) {
+    return first.member.userId == second.member.userId &&
+        first.member.displayName == second.member.displayName &&
+        first.workload.pendingWeight == second.workload.pendingWeight &&
+        first.workload.completedWeight == second.workload.completedWeight &&
+        _sameInstant(first.lastAssignedAt, second.lastAssignedAt) &&
+        first.firstAvailableDate.isAtSameMomentAs(second.firstAvailableDate);
+  }
+
+  // Akilli atama hesaplamasinda kullanilacak verileri
+  // transaction disinda, sunucudan okur.
+  Future<SmartAssignmentPreview> _readSmartAssignment({
+    required TaskModel task,
+    required String uid,
+  }) async {
+    _ensureSameUser(uid);
+
+    final initialTime = DateTime.now();
+
+    if (task.isCompleted ||
+        task.isAssigned ||
+        !task.dueDate.isAfter(initialTime)) {
+      return SmartAssignmentPreview(
+        task: task,
+        result: SmartTaskAssignment.recommend(
+          task: task,
+          members: const <HouseMemberModel>[],
+          tasks: const <TaskModel>[],
+          referenceTime: initialTime,
+        ),
+      );
+    }
+
+    final memberSnapshot = await _readSmartCollection(_members(task.houseId));
+
+    final taskSnapshot = await _readSmartCollection(_tasks(task.houseId));
+
+    _ensureSameUser(uid);
+
+    final members = memberSnapshot.docs
+        .map(
+          (document) =>
+              HouseMemberModel.fromDocument(document, houseId: task.houseId),
+        )
+        .toList();
+
+    final tasks = _parseTasks(taskSnapshot, task.houseId);
+
+    if (!members.any((member) => member.userId == uid)) {
+      throw const TaskServiceException('Kullanıcı bu evin üyesi değil.');
+    }
+
+    TaskModel? currentTask;
+
+    for (final item in tasks) {
+      if (item.id == task.id) {
+        currentTask = item;
+        break;
+      }
+    }
+
+    if (currentTask == null || !_sameSmartTask(task, currentTask)) {
+      throw const TaskServiceException(
+        'Görev değişti. Lütfen yeni bir atama önerisi alın.',
+      );
+    }
+
+    _ensureSameUser(uid);
+
+    return SmartAssignmentPreview(
+      task: currentTask,
+      result: SmartTaskAssignment.recommend(
+        task: currentTask,
+        members: members,
+        tasks: tasks,
+        referenceTime: _smartReferenceTime(tasks),
+      ),
+    );
+  }
+
+  // Yalnizca atama onerisi olusturur.
+  // Firestore'a herhangi bir yazim yapmaz.
+  Future<SmartAssignmentPreview> previewSmartAssignment({
+    required String houseId,
+    required String taskId,
+  }) async {
+    final uid = _requireUid();
+
+    TaskModel? verifiedTask;
+
+    // Transaction yalnizca hedef gorevi, uyeligi
+    // ve kullanicinin yonetim yetkisini dogrular.
+    await _withPendingTask(
+      houseId: houseId,
+      taskId: taskId,
+      requireManager: true,
+      action: (transaction, taskRef, task, uid) async {
+        verifiedTask = task;
+      },
+    );
+
+    _ensureSameUser(uid);
+
+    // Tum ev uyeleri ve gorevler transaction disinda okunur.
+    return _readSmartAssignment(task: verifiedTask!, uid: uid);
+  }
+
+  // Kullanici onayindan sonra oneri tekrar hesaplanir.
+  // Yalnizca kritik atama islemi transaction icinde yapilir.
+  Future<void> confirmSmartAssignment({
+    required SmartAssignmentPreview preview,
+  }) async {
+    final uid = _requireUid();
+
+    final expected = preview.result.recommendation;
+
+    if (expected == null) {
+      throw const TaskServiceException(
+        'Onaylanabilecek bir atama önerisi yok.',
+      );
+    }
+
+    // Onaydan once en guncel sunucu verileriyle
+    // algoritma yeniden calistirilir.
+    final refreshed = await previewSmartAssignment(
+      houseId: preview.task.houseId,
+      taskId: preview.task.id,
+    );
+
+    _ensureSameUser(uid);
+
+    if (!_sameSmartTask(preview.task, refreshed.task) ||
+        refreshed.task.isAssigned) {
+      throw const TaskServiceException(
+        'Görev değişti. Lütfen yeni bir atama önerisi alın.',
+      );
+    }
+
+    final selected = refreshed.result.recommendation;
+
+    if (selected == null) {
+      throw TaskServiceException(refreshed.result.message);
+    }
+
+    if (!_sameRecommendation(expected, selected)) {
+      throw const TaskServiceException(
+        'Atama önerisi güncellendi. Lütfen yeni öneriyi inceleyin.',
+      );
+    }
+
+    try {
+      await _withPendingTask(
+        houseId: preview.task.houseId,
+        taskId: preview.task.id,
+        requireManager: true,
+        action: (transaction, taskRef, task, transactionUid) async {
+          _ensureSameUser(uid);
+
+          // Baska bir islem gorevi atadiysa
+          // mevcut atamanin uzerine yazilmaz.
+          if (task.isAssigned || !_sameSmartTask(refreshed.task, task)) {
+            throw const TaskServiceException(
+              'Görev değişti. Lütfen yeni bir atama önerisi alın.',
+            );
+          }
+
+          final referenceTime = DateTime.now();
+
+          if (!task.dueDate.isAfter(referenceTime)) {
+            throw const TaskServiceException('Görevin son tarihi geçmiş.');
+          }
+
+          // Yalnizca secilen uyenin guncel belgesi okunur.
+          final memberRef = _members(task.houseId).doc(selected.member.userId);
+
+          final memberSnapshot = await transaction.get(memberRef);
+
+          if (!memberSnapshot.exists || memberSnapshot.data() == null) {
+            throw const TaskServiceException(
+              'Önerilen kullanıcı artık evin üyesi değil.',
+            );
+          }
+
+          final currentMember = HouseMemberModel.fromDocument(
+            memberSnapshot,
+            houseId: task.houseId,
+          );
+
+          if (currentMember.displayName != selected.member.displayName ||
+              !_sameAvailableDays(
+                currentMember.availableDays,
+                selected.member.availableDays,
+              ) ||
+              !_sameInstant(
+                currentMember.lastAssignedAt,
+                selected.member.lastAssignedAt,
+              )) {
+            throw const TaskServiceException(
+              'Üye bilgileri değişti. Lütfen yeni öneri alın.',
+            );
+          }
+
+          final finalReferenceTime = DateTime.now();
+
+          if (!task.dueDate.isAfter(finalReferenceTime)) {
+            throw const TaskServiceException('Görevin son tarihi geçmiş.');
+          }
+
+          final availableDate = SmartTaskAssignment.firstAvailableDate(
+            member: currentMember,
+            referenceTime: finalReferenceTime,
+            dueDate: task.dueDate,
+          );
+
+          if (availableDate == null ||
+              !availableDate.isAtSameMomentAs(selected.firstAvailableDate)) {
+            throw const TaskServiceException(
+              'Müsaitlik bilgisi değişti. Lütfen yeni öneri alın.',
+            );
+          }
+
+          _ensureSameUser(uid);
+          _ensureSameUser(transactionUid);
+
+          // Butun kontrollerden sonra atomik atama.
+          transaction.update(taskRef, {
+            'assignedTo': currentMember.userId,
+            'assignedAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        },
+      );
+    } on FirebaseException catch (error) {
+      // Es zamanli atama sirasinda yetki hatasi alinirsa
+      // gercek gorev durumu sunucudan tekrar kontrol edilir.
+      //
+      // Hata ancak gorevin gercekten baska bir islemle
+      // atanmis oldugu dogrulanirsa cakisma olarak ele alinir.
+      if (error.code == 'permission-denied') {
+        _ensureSameUser(uid);
+
+        TaskModel? latestTask;
+
+        try {
+          latestTask = await getTask(
+            houseId: preview.task.houseId,
+            taskId: preview.task.id,
+          );
+        } on FirebaseException {
+          throw error;
+        }
+
+        if (latestTask != null &&
+            latestTask.isAssigned &&
+            !_sameSmartTask(preview.task, latestTask)) {
+          throw const TaskServiceException(
+            'Görev başka bir işlem tarafından atanmış.',
+          );
+        }
+      }
+
+      rethrow;
+    }
   }
 }
