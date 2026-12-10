@@ -21,6 +21,7 @@ class TaskCard extends StatelessWidget {
   // Gorev islemleri.
   final VoidCallback? onEdit;
   final VoidCallback? onAssign;
+  final VoidCallback? onSmartAssign;
   final VoidCallback? onDelete;
   final VoidCallback? onComplete;
 
@@ -33,6 +34,7 @@ class TaskCard extends StatelessWidget {
     this.isBusy = false,
     this.onEdit,
     this.onAssign,
+    this.onSmartAssign,
     this.onDelete,
     this.onComplete,
   });
@@ -50,6 +52,13 @@ class TaskCard extends StatelessWidget {
   bool get _canComplete =>
       task.isPending && task.isAssignedTo(currentUserId) && onComplete != null;
 
+  // Akilli atama yalnizca atanmamis, bekleyen ve
+  // son teslim tarihi gecmemis gorevlerde kullanilir.
+  bool get _canSmartAssign =>
+      _canManage &&
+      task.isUnassigned &&
+      task.dueDate.isAfter(DateTime.now()) &&
+      onSmartAssign != null;
   bool get _hasMenuActions =>
       _canManage && (onEdit != null || onAssign != null || onDelete != null);
 
@@ -447,6 +456,20 @@ class TaskCard extends StatelessWidget {
               ),
             ],
 
+            // Akilli gorev atama butonu.
+            if (_canSmartAssign) ...[
+              const SizedBox(height: 18),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: ValueKey('smart-assign-${task.id}'),
+                  onPressed: isBusy ? null : onSmartAssign,
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Akıllı Ata'),
+                ),
+              ),
+            ],
             // Yalnizca gorevin atandigi kullaniciya
             // tamamlama butonu gosterilir.
             if (_canComplete) ...[

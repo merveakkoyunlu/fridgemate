@@ -12,6 +12,7 @@ import '../house/house_screen.dart';
 
 import 'task_form_screen.dart';
 import 'task_assignment_dialog.dart';
+import 'smart_assignment_dialog.dart';
 import 'task_list_view.dart';
 
 // ==================================================
@@ -483,6 +484,53 @@ class _TaskHouseViewState extends State<_TaskHouseView> {
   }
 
   // ==================================================
+  // AKILLI GOREV ATAMA
+  // ==================================================
+
+  Future<void> _openSmartAssignment(TaskModel task, HouseModel house) async {
+    if (!_canManageTask(task, house) ||
+        !task.isUnassigned ||
+        !task.dueDate.isAfter(DateTime.now()) ||
+        _busyTaskIds.contains(task.id) ||
+        !_beginModal()) {
+      return;
+    }
+
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => SmartAssignmentDialog(
+          currentUserId: widget.currentUserId,
+
+          onLoad: () async {
+            _ensureActiveScreen();
+
+            return _taskService.previewSmartAssignment(
+              houseId: widget.houseId,
+              taskId: task.id,
+            );
+          },
+
+          onConfirm: (preview) async {
+            _ensureActiveScreen();
+
+            await _taskService.confirmSmartAssignment(preview: preview);
+          },
+        ),
+      );
+
+      if (saved == true) {
+        _showMessage('Görev akıllı atama ile başarıyla atandı.');
+      }
+    } catch (error) {
+      _showMessage(_errorMessage(error));
+    } finally {
+      _endModal();
+    }
+  }
+
+  // ==================================================
   // 8. ISLEM ONAY PENCERESI
   // ==================================================
 
@@ -693,6 +741,9 @@ class _TaskHouseViewState extends State<_TaskHouseView> {
             },
             onAssignTask: (task) {
               _openAssignment(task, house, members);
+            },
+            onSmartAssignTask: (task) {
+              _openSmartAssignment(task, house);
             },
             onDeleteTask: (task) {
               _deleteTask(task, house);
