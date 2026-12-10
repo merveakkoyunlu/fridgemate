@@ -24,6 +24,7 @@ class TaskListView extends StatefulWidget {
 
   final ValueChanged<TaskModel> onEditTask;
   final ValueChanged<TaskModel> onAssignTask;
+  final ValueChanged<TaskModel>? onSmartAssignTask;
   final ValueChanged<TaskModel> onDeleteTask;
   final ValueChanged<TaskModel> onCompleteTask;
 
@@ -37,6 +38,7 @@ class TaskListView extends StatefulWidget {
     required this.onCreateTask,
     required this.onEditTask,
     required this.onAssignTask,
+    this.onSmartAssignTask,
     required this.onDeleteTask,
     required this.onCompleteTask,
   });
@@ -555,6 +557,9 @@ class _TaskListViewState extends State<TaskListView> {
       onEdit: () => widget.onEditTask(task),
 
       onAssign: () => widget.onAssignTask(task),
+      onSmartAssign: widget.onSmartAssignTask == null
+          ? null
+          : () => widget.onSmartAssignTask!(task),
 
       onDelete: () => widget.onDeleteTask(task),
 
