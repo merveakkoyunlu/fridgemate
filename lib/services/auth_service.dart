@@ -26,17 +26,45 @@ class AuthService {
   }
 
   // Kullanıcı çıkışı
+  // Kullanıcı çıkışı
   Future<void> logout() async {
     await _auth.signOut();
   }
 
-  // YENİ: Şifre sıfırlama işlemi
-  Future<void> resetPassword({
-    required String email,
+  // Kullanıcının mevcut şifresini değiştir.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
   }) async {
-    await _auth.sendPasswordResetEmail(
-      email: email.trim(),
+    final user = _auth.currentUser;
+
+    if (user == null || user.email == null) {
+      throw StateError('Aktif kullanıcı bulunamadı.');
+    }
+
+    if (newPassword.length < 6) {
+      throw ArgumentError('Yeni şifre en az 6 karakter olmalıdır.');
+    }
+
+    if (currentPassword == newPassword) {
+      throw ArgumentError('Yeni şifre mevcut şifreden farklı olmalıdır.');
+    }
+
+    // Mevcut şifre ile kullanıcı kimliğini doğrula.
+    final credential = EmailAuthProvider.credential(
+      email: user.email!,
+      password: currentPassword,
     );
+
+    await user.reauthenticateWithCredential(credential);
+
+    // Yeni şifreyi Firebase Authentication'a kaydet.
+    await user.updatePassword(newPassword);
+  }
+
+  // YENİ: Şifre sıfırlama işlemi
+  Future<void> resetPassword({required String email}) async {
+    await _auth.sendPasswordResetEmail(email: email.trim());
   }
 
   // Kullanıcının oturum durumunu dinleme
