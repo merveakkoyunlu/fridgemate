@@ -8,6 +8,11 @@ class UserModel {
   final String lastName;
   final String email;
 
+  // Yeni kişisel bilgiler
+  final int? age;
+  final String? occupation;
+  final String? bio;
+
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -15,15 +20,16 @@ class UserModel {
   final List<int> availableDays;
   final LifestylePreferences preferences;
 
-  // Nullable alanların copyWith içerisinde yönetilmesi.
   static const Object _unset = Object();
 
-  // Constructor
   UserModel({
     required this.uid,
     required this.firstName,
     required this.lastName,
     required this.email,
+    this.age,
+    this.occupation,
+    this.bio,
     this.createdAt,
     this.updatedAt,
     this.houseId,
@@ -33,38 +39,46 @@ class UserModel {
          _parseAvailableDays(availableDays),
        );
 
-  // Kullanıcının tam adı.
   String get fullName => '$firstName $lastName'.trim();
 
-  // Kullanıcının bir eve bağlı olup olmadığı.
   bool get hasHouse => houseId != null && houseId!.trim().isNotEmpty;
 
-  // Kullanıcının müsaitlik bilgisi var mı?
   bool get hasAvailability => availableDays.isNotEmpty;
 
-  // Yaşam tercihleri tamamlanmış mı?
   bool get hasCompletePreferences => preferences.isComplete;
 
-  // Firestore verisini kullanıcı modeline dönüştürür.
   factory UserModel.fromMap(Map<String, dynamic> map) {
     final rawPreferences = map['preferences'];
 
     return UserModel(
       uid: _requiredString(map, 'uid'),
+
       firstName: _requiredString(map, 'firstName'),
+
       lastName: _requiredString(map, 'lastName'),
+
       email: _requiredString(map, 'email'),
+
+      age: _parseAge(map['age']),
+
+      occupation: _optionalString(map['occupation']),
+
+      bio: _optionalString(map['bio']),
+
       createdAt: _parseDateTime(map['createdAt']),
+
       updatedAt: _parseDateTime(map['updatedAt']),
+
       houseId: _optionalString(map['houseId']),
+
       availableDays: _parseAvailableDays(map['availableDays']),
+
       preferences: rawPreferences is Map<String, dynamic>
           ? LifestylePreferences.fromMap(rawPreferences)
           : const LifestylePreferences(),
     );
   }
 
-  // Gerçek Firestore belgesinden kullanıcı modeli oluşturur.
   factory UserModel.fromDocument(
     DocumentSnapshot<Map<String, dynamic>> document,
   ) {
@@ -74,8 +88,6 @@ class UserModel {
     );
   }
 
-  // Belge verisini doğrular ve kullanıcı modeline dönüştürür.
-  // Firebase bağlantısı olmadan da test edilebilir.
   factory UserModel.fromDocumentData({
     required String documentId,
     required Map<String, dynamic>? data,
@@ -95,27 +107,36 @@ class UserModel {
     return user;
   }
 
-  // Kullanıcı modelini Firestore veri biçimine dönüştürür.
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
       'firstName': firstName,
       'lastName': lastName,
       'email': email,
+
+      if (age != null) 'age': age,
+      if (occupation != null) 'occupation': occupation,
+      if (bio != null) 'bio': bio,
+
       'createdAt': createdAt == null ? null : Timestamp.fromDate(createdAt!),
+
       'updatedAt': updatedAt == null ? null : Timestamp.fromDate(updatedAt!),
+
       'houseId': houseId,
+
       'availableDays': List<int>.from(availableDays),
+
       'preferences': preferences.toMap(),
     };
   }
 
-  // Mevcut nesneyi değiştirmeden güncellenmiş
-  // bir kullanıcı nesnesi oluşturur.
   UserModel copyWith({
     String? firstName,
     String? lastName,
     String? email,
+    Object? age = _unset,
+    Object? occupation = _unset,
+    Object? bio = _unset,
     Object? createdAt = _unset,
     Object? updatedAt = _unset,
     Object? houseId = _unset,
@@ -124,22 +145,45 @@ class UserModel {
   }) {
     return UserModel(
       uid: uid,
+
       firstName: firstName ?? this.firstName,
+
       lastName: lastName ?? this.lastName,
+
       email: email ?? this.email,
+
+      age: identical(age, _unset) ? this.age : age as int?,
+
+      occupation: identical(occupation, _unset)
+          ? this.occupation
+          : occupation as String?,
+
+      bio: identical(bio, _unset) ? this.bio : bio as String?,
+
       createdAt: identical(createdAt, _unset)
           ? this.createdAt
           : createdAt as DateTime?,
+
       updatedAt: identical(updatedAt, _unset)
           ? this.updatedAt
           : updatedAt as DateTime?,
+
       houseId: identical(houseId, _unset) ? this.houseId : houseId as String?,
+
       availableDays: availableDays ?? this.availableDays,
+
       preferences: preferences ?? this.preferences,
     );
   }
 
-  // Zorunlu metin alanlarını doğrular.
+  static int? _parseAge(Object? value) {
+    if (value is int && value >= 1 && value <= 120) {
+      return value;
+    }
+
+    return null;
+  }
+
   static String _requiredString(Map<String, dynamic> map, String key) {
     final value = map[key];
 
@@ -150,7 +194,6 @@ class UserModel {
     return value;
   }
 
-  // İsteğe bağlı metin alanlarını okur.
   static String? _optionalString(Object? value) {
     if (value is String && value.trim().isNotEmpty) {
       return value;
@@ -159,7 +202,6 @@ class UserModel {
     return null;
   }
 
-  // Firestore Timestamp değerini DateTime'a dönüştürür.
   static DateTime? _parseDateTime(Object? value) {
     if (value is Timestamp) {
       return value.toDate();
@@ -172,7 +214,6 @@ class UserModel {
     return null;
   }
 
-  // Müsait günleri doğrular, tekrarları kaldırır ve sıralar.
   static List<int> _parseAvailableDays(Object? value) {
     if (value is! List) {
       return const [];
