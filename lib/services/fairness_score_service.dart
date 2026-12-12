@@ -91,7 +91,6 @@ class FairnessScoreService {
       if (completedAt == null) {
         continue;
       }
-
       if (completedAt.isAfter(maximumAllowedTime)) {
         throw const FairnessScoreServiceException(
           'Cihaz saati ile sunucu saati uyumsuz. '

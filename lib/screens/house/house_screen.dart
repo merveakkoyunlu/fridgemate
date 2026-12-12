@@ -9,6 +9,11 @@ import 'house_entry_view.dart';
 import 'house_details_view.dart';
 import 'house_availability_screen.dart';
 
+import '../../algorithms/fairness_score.dart';
+import '../../services/fairness_score_service.dart';
+import '../../services/task_service.dart';
+import '../../widgets/fairness_score_section.dart';
+
 // ==================================================
 // 1. ANA EV YONETIMI EKRANI
 // ==================================================
@@ -17,7 +22,15 @@ class HouseScreen extends StatefulWidget {
   final HouseService? houseService;
   final String? currentUserId;
 
-  const HouseScreen({super.key, this.houseService, this.currentUserId});
+  final Stream<FairnessScoreResult> Function(String houseId)?
+  watchFairnessScore;
+
+  const HouseScreen({
+    super.key,
+    this.houseService,
+    this.currentUserId,
+    this.watchFairnessScore,
+  });
 
   @override
   State<HouseScreen> createState() => _HouseScreenState();
@@ -28,6 +41,7 @@ class _HouseScreenState extends State<HouseScreen> {
   String? _currentUserId;
 
   Stream<String?>? _houseIdStream;
+  Stream<FairnessScoreResult> Function(String houseId)? _watchFairnessScore;
 
   @override
   void initState() {
@@ -40,6 +54,17 @@ class _HouseScreenState extends State<HouseScreen> {
       _houseService = widget.houseService ?? HouseService();
 
       _houseIdStream = _houseService!.watchCurrentHouseId();
+
+      _watchFairnessScore = widget.watchFairnessScore;
+
+      if (_watchFairnessScore == null && widget.houseService == null) {
+        final fairnessService = FairnessScoreService(
+          houseService: _houseService!,
+          taskService: TaskService(),
+        );
+
+        _watchFairnessScore = fairnessService.watchFairnessScore;
+      }
     }
   }
 
@@ -113,6 +138,7 @@ class _HouseScreenState extends State<HouseScreen> {
           houseId: houseId,
           currentUserId: userId,
           houseService: service,
+          watchFairnessScore: _watchFairnessScore,
         );
       },
     );
@@ -137,11 +163,15 @@ class _HouseMembershipView extends StatefulWidget {
   final String currentUserId;
   final HouseService houseService;
 
+  final Stream<FairnessScoreResult> Function(String houseId)?
+  watchFairnessScore;
+
   const _HouseMembershipView({
     super.key,
     required this.houseId,
     required this.currentUserId,
     required this.houseService,
+    this.watchFairnessScore,
   });
 
   @override
@@ -267,18 +297,26 @@ class _HouseMembershipViewState extends State<_HouseMembershipView> {
           );
         }
 
+        final watchFairnessScore = widget.watchFairnessScore;
+
         return HouseDetailsView(
           house: house,
-
           members: members,
-
           currentUserId: widget.currentUserId,
-
           onRenameHouse: _renameHouse,
-
           onEditAvailability: () {
             _openAvailabilityScreen(currentMember);
           },
+          fairnessScoreSection: watchFairnessScore == null
+              ? null
+              : FairnessScoreSection(
+                  key: ValueKey(
+                    'fairness-${widget.houseId}-${widget.currentUserId}',
+                  ),
+                  houseId: widget.houseId,
+                  currentUserId: widget.currentUserId,
+                  watchFairnessScore: watchFairnessScore,
+                ),
         );
       },
     );

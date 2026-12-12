@@ -12,6 +12,7 @@ class HouseDetailsView extends StatefulWidget {
 
   final Future<void> Function(String name) onRenameHouse;
   final VoidCallback onEditAvailability;
+  final Widget? fairnessScoreSection;
 
   const HouseDetailsView({
     super.key,
@@ -20,6 +21,7 @@ class HouseDetailsView extends StatefulWidget {
     required this.currentUserId,
     required this.onRenameHouse,
     required this.onEditAvailability,
+    this.fairnessScoreSection,
   });
 
   @override
@@ -526,7 +528,6 @@ class _HouseDetailsViewState extends State<HouseDetailsView> {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(20),
-
       children: [
         _buildHouseHeader(context),
 
@@ -537,6 +538,11 @@ class _HouseDetailsViewState extends State<HouseDetailsView> {
         const SizedBox(height: 20),
 
         _buildMembersCard(context),
+
+        if (widget.fairnessScoreSection != null) ...[
+          const SizedBox(height: 20),
+          widget.fairnessScoreSection!,
+        ],
 
         const SizedBox(height: 20),
 
