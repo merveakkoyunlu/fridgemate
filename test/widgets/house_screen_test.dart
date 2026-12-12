@@ -12,6 +12,8 @@ import 'package:fridgemate/screens/house/house_screen.dart';
 import 'package:fridgemate/screens/house/house_entry_view.dart';
 import 'package:fridgemate/screens/house/house_details_view.dart';
 import 'package:fridgemate/screens/house/house_availability_screen.dart';
+import 'package:fridgemate/algorithms/fairness_score.dart';
+import 'package:fridgemate/widgets/fairness_score_card.dart';
 
 // ==================================================
 // 1. ORNEK TEST VERILERI
@@ -228,6 +230,115 @@ Future<void> pumpDialogFrames(WidgetTester tester) async {
 
 void main() {
   group('HouseScreen testleri', () {
+    testWidgets('Ev yonetiminde adalet skoru dogru ev icin gosterilir', (
+      tester,
+    ) async {
+      final service = FakeHouseService(initialHouseId: houseId);
+
+      final requestedHouseIds = <String>[];
+
+      final result = FairnessScoreResult(
+        houseId: houseId,
+        referenceTime: DateTime(2026, 12, 12, 12),
+        weekStart: DateTime(2026, 12, 7),
+        weekEndExclusive: DateTime(2026, 12, 14),
+        totalCompletedWeight: 8,
+        score: 100,
+        members: [
+          FairnessMemberResult(
+            userId: ownerId,
+            displayName: 'Ev Yoneticisi',
+            completedWeight: 4,
+            actualShare: 0.5,
+            idealShare: 0.5,
+          ),
+          FairnessMemberResult(
+            userId: memberId,
+            displayName: 'Normal Uye',
+            completedWeight: 4,
+            actualShare: 0.5,
+            idealShare: 0.5,
+          ),
+        ],
+      );
+
+      await prepareScreen(tester);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: HouseScreen(
+            houseService: service,
+            currentUserId: ownerId,
+            watchFairnessScore: (requestedHouseId) {
+              requestedHouseIds.add(requestedHouseId);
+
+              return Stream<FairnessScoreResult>.value(result);
+            },
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HouseDetailsView), findsOneWidget);
+
+      expect(requestedHouseIds, [houseId]);
+
+      final cardFinder = find.byType(FairnessScoreCard);
+
+      expect(cardFinder, findsOneWidget);
+
+      expect(
+        find.descendant(of: cardFinder, matching: find.text('%100')),
+        findsOneWidget,
+      );
+
+      expect(
+        find.descendant(
+          of: cardFinder,
+          matching: find.text('Ev Yoneticisi (Siz)'),
+        ),
+        findsOneWidget,
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Evi olmayan kullanici icin adalet skoru sorgulanmaz', (
+      tester,
+    ) async {
+      final service = FakeHouseService();
+
+      var fairnessWatchCount = 0;
+
+      await prepareScreen(tester);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: HouseScreen(
+            houseService: service,
+            currentUserId: ownerId,
+            watchFairnessScore: (_) {
+              fairnessWatchCount++;
+
+              return const Stream<FairnessScoreResult>.empty();
+            },
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HouseEntryView), findsOneWidget);
+
+      expect(find.byType(FairnessScoreCard), findsNothing);
+
+      expect(fairnessWatchCount, 0);
+
+      expect(tester.takeException(), isNull);
+    });
     // TEST 1
     testWidgets('Uyelik bilgisi beklenirken yuklenme gosterilir', (
       tester,

@@ -26,8 +26,13 @@ import '../../widgets/notification_bell.dart';
 
 class HomeScreen extends StatefulWidget {
   final Widget houseScreen;
+  final Widget profileScreen;
 
-  const HomeScreen({super.key, this.houseScreen = const HouseScreen()});
+  const HomeScreen({
+    super.key,
+    this.houseScreen = const HouseScreen(),
+    this.profileScreen = const ProfileScreen(),
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -66,9 +71,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Profil ekranını aç.
   void _openProfileScreen() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => const ProfileScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (context) => widget.profileScreen));
   }
 
   // Kullanıcıyı ismiyle karşıla.
