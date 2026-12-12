@@ -10,8 +10,13 @@ import '../profile/profile_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final Widget houseScreen;
+  final Widget profileScreen;
 
-  const HomeScreen({super.key, this.houseScreen = const HouseScreen()});
+  const HomeScreen({
+    super.key,
+    this.houseScreen = const HouseScreen(),
+    this.profileScreen = const ProfileScreen(),
+  });
 
   // Ev yonetimi ekranini ac
   void _openHouseScreen(BuildContext context) {
@@ -21,9 +26,8 @@ class HomeScreen extends StatelessWidget {
 
   // Profil ekranini ac
   void _openProfileScreen(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => const ProfileScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (context) => profileScreen));
   }
 
   @override
