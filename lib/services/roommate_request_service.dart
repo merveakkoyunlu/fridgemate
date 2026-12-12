@@ -1,46 +1,36 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/roommate_request.dart';
 
 class RoommateRequestService {
-  final FirebaseFirestore _firestore =
-      FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  final FirebaseAuth _auth =
-      FirebaseAuth.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   // Oturum açmış kullanıcının UID bilgisi
   String get _currentUserId {
     final user = _auth.currentUser;
 
     if (user == null) {
-      throw StateError(
-        'Kullanıcı oturum açmamış.',
-      );
+      throw StateError('Kullanıcı oturum açmamış.');
     }
 
     return user.uid;
   }
 
   // Tanışma istekleri koleksiyonu
-  CollectionReference<Map<String, dynamic>>
-  get _requests {
+  CollectionReference<Map<String, dynamic>> get _requests {
     return _firestore.collection('roommateRequests');
   }
 
   // Tanışma isteği gönderme
-  Future<void> sendRequest({
-    required String receiverId,
-  }) async {
+  Future<void> sendRequest({required String receiverId}) async {
     final senderId = _currentUserId;
 
     // Kullanıcı kendisine istek gönderemez.
     if (senderId == receiverId) {
-      throw ArgumentError(
-        'Kendinize tanışma isteği gönderemezsiniz.',
-      );
+      throw ArgumentError('Kendinize tanışma isteği gönderemezsiniz.');
     }
 
     // Gönderen kullanıcının profilini getir.
@@ -59,9 +49,7 @@ class RoommateRequestService {
     final receiverData = receiverDocument.data();
 
     if (senderData == null || receiverData == null) {
-      throw StateError(
-        'Her iki kullanıcı da eşleşmeye açık olmalıdır.',
-      );
+      throw StateError('Her iki kullanıcı da eşleşmeye açık olmalıdır.');
     }
 
     // Aynı yöndeki istekler için benzersiz belge kimliği.
@@ -82,46 +70,50 @@ class RoommateRequestService {
   }
 
   // Gelen tanışma isteklerini getirir.
-  Future<List<RoommateRequest>> getIncomingRequests()
-  async {
+  Future<List<RoommateRequest>> getIncomingRequests() async {
     final snapshot = await _requests
-        .where(
-      'receiverId',
-      isEqualTo: _currentUserId,
-    )
+        .where('receiverId', isEqualTo: _currentUserId)
         .get(const GetOptions(source: Source.server));
 
     return _parseRequests(snapshot);
   }
 
   // Gönderilen tanışma isteklerini getirir.
-  Future<List<RoommateRequest>> getOutgoingRequests()
-  async {
+  Future<List<RoommateRequest>> getOutgoingRequests() async {
     final snapshot = await _requests
-        .where(
-      'senderId',
-      isEqualTo: _currentUserId,
-    )
+        .where('senderId', isEqualTo: _currentUserId)
         .get(const GetOptions(source: Source.server));
 
     return _parseRequests(snapshot);
   }
 
+  // Gelen tanışma isteklerini anlık dinler.
+  Stream<List<RoommateRequest>> watchIncomingRequests() {
+    return _requests
+        .where('receiverId', isEqualTo: _currentUserId)
+        .snapshots()
+        .map(_parseRequests);
+  }
+
+  // Gönderilen tanışma isteklerini anlık dinler.
+  Stream<List<RoommateRequest>> watchOutgoingRequests() {
+    return _requests
+        .where('senderId', isEqualTo: _currentUserId)
+        .snapshots()
+        .map(_parseRequests);
+  }
+
   // Firestore verilerini modele dönüştürür.
   List<RoommateRequest> _parseRequests(
-      QuerySnapshot<Map<String, dynamic>> snapshot,
-      ) {
-    final requests = snapshot.docs
-        .map(RoommateRequest.fromDocument)
-        .toList();
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final requests = snapshot.docs.map(RoommateRequest.fromDocument).toList();
 
     // En yeni istekleri önce göster.
     requests.sort((a, b) {
-      final first = a.createdAt ??
-          DateTime.fromMillisecondsSinceEpoch(0);
+      final first = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
-      final second = b.createdAt ??
-          DateTime.fromMillisecondsSinceEpoch(0);
+      final second = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
       return second.compareTo(first);
     });
