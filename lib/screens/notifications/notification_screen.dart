@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/app_notification.dart';
 import '../../services/notification_feed.dart';
+import '../roommate/roommate_chat_screen.dart';
+import '../roommate/roommate_requests_screen.dart';
+import '../tasks/tasks_screen.dart';
 
 class NotificationScreen extends StatefulWidget {
   final NotificationFeed feed;
@@ -95,6 +98,51 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
+  // Bildirimin türüne göre ilgili ekranı açar.
+  Future<void> _openNotification(AppNotification notification) async {
+    if (_isSaving) return;
+
+    // Bildirim okunmamışsa okundu olarak işaretle.
+    if (widget.feed.readStateAvailable &&
+        !widget.feed.isRead(notification.id)) {
+      await _save(() => widget.feed.markAsRead(notification.id));
+    }
+
+    if (!mounted) return;
+
+    Widget destination;
+
+    switch (notification.type) {
+      case AppNotificationType.roommateRequest:
+        destination = const RoommateRequestsScreen();
+        break;
+
+      case AppNotificationType.requestAccepted:
+      case AppNotificationType.newMessage:
+        final requestId = notification.relatedId;
+
+        final request = requestId == null
+            ? null
+            : widget.feed.findRequest(requestId);
+
+        if (request != null) {
+          destination = RoommateChatScreen(request: request);
+        } else {
+          destination = const RoommateRequestsScreen();
+        }
+        break;
+
+      case AppNotificationType.taskAssigned:
+      case AppNotificationType.taskReminder:
+      case AppNotificationType.taskOverdue:
+        destination = const TasksScreen();
+        break;
+    }
+
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (context) => destination));
+  }
+
   // Tek bir bildirim kartı.
   Widget _buildNotificationCard(AppNotification notification) {
     final feed = widget.feed;
@@ -151,9 +199,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             ? const Icon(Icons.circle, size: 10, color: AppColors.primary)
             : null,
 
-        onTap: isRead || _isSaving || !feed.readStateAvailable
-            ? null
-            : () => _save(() => feed.markAsRead(notification.id)),
+        onTap: _isSaving ? null : () => _openNotification(notification),
       ),
     );
   }
