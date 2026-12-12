@@ -7,18 +7,21 @@ import '../shopping/shopping_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../roommate/roommate_screen.dart';
 import '../house/house_screen.dart';
+import '../profile/profile_screen.dart';
 
 import 'home_screen.dart';
 
 class MainScreen extends StatelessWidget {
   final Widget roommateScreen;
   final Widget houseScreen;
+  final Widget profileScreen;
   final Widget tasksScreen;
 
   const MainScreen({
     super.key,
     this.roommateScreen = const RoommateScreen(),
     this.houseScreen = const HouseScreen(),
+    this.profileScreen = const ProfileScreen(),
     this.tasksScreen = const TasksScreen(),
   });
 
@@ -26,7 +29,10 @@ class MainScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return MainNavigation(
       // Ana sayfa
-      homeScreen: HomeScreen(houseScreen: houseScreen),
+      homeScreen: HomeScreen(
+        houseScreen: houseScreen,
+        profileScreen: profileScreen,
+      ),
 
       // Gorev yonetimi
       tasksScreen: tasksScreen,
