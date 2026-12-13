@@ -64,10 +64,7 @@ void main() {
 
       expect(selectedIndex(tester), 0);
 
-      expect(
-        find.text('Akıllı Ortak Ev Yönetimi').hitTestable(),
-        findsOneWidget,
-      );
+      expect(find.text('Hızlı Erişim').hitTestable(), findsOneWidget);
     });
 
     // TEST 3
@@ -127,10 +124,7 @@ void main() {
 
       expect(selectedIndex(tester), 0);
 
-      expect(
-        find.text('Altyapı başarıyla hazırlandı.').hitTestable(),
-        findsOneWidget,
-      );
+      expect(find.text('Hızlı Erişim').hitTestable(), findsOneWidget);
     });
 
     // TEST 8

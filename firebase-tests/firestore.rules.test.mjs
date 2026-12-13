@@ -242,13 +242,25 @@ const preferences = {
   sharedShopping: 'shared',
 };
 
+const searchPreferences = {
+  cityCode: 25,
+  district: 'Yakutiye',
+  minBudget: 3000,
+  maxBudget: 10000,
+  housingStatus: 'lookingForHome',
+};
+
 async function createRoommateProfile(uid, displayName) {
   const db = userDb(uid);
   const batch = writeBatch(db);
 
   batch.update(
     doc(db, 'users', uid),
-    { preferences },
+    {
+      preferences,
+      searchPreferences,
+      updatedAt: serverTimestamp(),
+    },
   );
 
   batch.set(
@@ -257,6 +269,7 @@ async function createRoommateProfile(uid, displayName) {
       uid,
       displayName,
       preferences,
+      searchPreferences,
       updatedAt: serverTimestamp(),
     },
   );
@@ -712,6 +725,10 @@ test('Ev arkadasi eslestirme profilleri calismaya devam eder', async () => {
   assert.deepEqual(
     profile.data().preferences,
     preferences,
+  );
+  assert.deepEqual(
+    profile.data().searchPreferences,
+    searchPreferences,
   );
 
   await assertFails(
