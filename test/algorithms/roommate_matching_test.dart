@@ -161,5 +161,90 @@ void main() {
         throwsArgumentError,
       );
     });
+
+
+    // TEST 9: Misafir tercihi farklı
+    test('Misafir tercihi dogru hesaplanmali', () {
+      const secondUser = LifestylePreferences(
+        cleanliness: CleanlinessPreference.strict,
+        sleepNoise: SleepNoisePreference.earlyQuiet,
+        guests: GuestPreference.sometimes,
+        smoking: SmokingPreference.noSmoking,
+        sharedShopping: SharedShoppingPreference.shared,
+      );
+
+      final result = RoommateMatching.calculate(
+        firstUser,
+        secondUser,
+      );
+
+      expect(result.criteriaScores['guests'], 50.0);
+      expect(result.score, 92.5);
+    });
+
+    // TEST 10: Esnek alışveriş tercihi
+    test('Esnek alisveris tercihi dogru hesaplanmali', () {
+      const secondUser = LifestylePreferences(
+        cleanliness: CleanlinessPreference.strict,
+        sleepNoise: SleepNoisePreference.earlyQuiet,
+        guests: GuestPreference.rarely,
+        smoking: SmokingPreference.noSmoking,
+        sharedShopping: SharedShoppingPreference.flexible,
+      );
+
+      final result = RoommateMatching.calculate(
+        firstUser,
+        secondUser,
+      );
+
+      expect(result.criteriaScores['sharedShopping'], 75.0);
+      expect(result.score, 96.25);
+    });
+
+    // TEST 11: Yüksek uyum sınırı
+    test('Yuzde 80 yuksek uyum olmali', () {
+      const secondUser = LifestylePreferences(
+        cleanliness: CleanlinessPreference.strict,
+        sleepNoise: SleepNoisePreference.lateActive,
+        guests: GuestPreference.rarely,
+        smoking: SmokingPreference.noSmoking,
+        sharedShopping: SharedShoppingPreference.shared,
+      );
+
+      final result = RoommateMatching.calculate(
+        firstUser,
+        secondUser,
+      );
+
+      expect(result.score, 80.0);
+      expect(result.compatibilityLevel, 'Yüksek Uyum');
+    });
+
+    // TEST 12: Orta uyum sınırı
+    test('Yuzde 60 orta uyum olmali', () {
+      const secondUser = LifestylePreferences(
+        cleanliness: CleanlinessPreference.relaxed,
+        sleepNoise: SleepNoisePreference.earlyQuiet,
+        guests: GuestPreference.often,
+        smoking: SmokingPreference.noSmoking,
+        sharedShopping: SharedShoppingPreference.shared,
+      );
+
+      final result = RoommateMatching.calculate(
+        firstUser,
+        secondUser,
+      );
+
+      expect(result.score, 60.0);
+      expect(result.compatibilityLevel, 'Orta Uyum');
+    });
+
+    // TEST 13: Kriter ağırlıklarının toplamı
+    test('Kriter agirliklari toplami 100 olmali', () {
+      final totalWeight = RoommateMatching.weights.values
+          .fold<double>(0.0, (sum, weight) => sum + weight);
+
+      expect(totalWeight, 100.0);
+    });
   });
 }
