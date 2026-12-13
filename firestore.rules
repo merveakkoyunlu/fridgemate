@@ -799,6 +799,56 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+match /shopping/{itemId} {
+
+  function shoppingFields() {
+    return [
+      'name',
+      'quantity',
+      'purchased',
+      'createdBy'
+    ];
+  }
+
+  function validShoppingItem(data) {
+    return data.keys().hasAll(shoppingFields())
+      && data.keys().hasOnly(shoppingFields())
+
+      && data.name is string
+      && data.name.trim().size() > 0
+      && data.name.size() <= 100
+
+      && data.quantity is string
+      && data.quantity.trim().size() > 0
+      && data.quantity.size() <= 50
+
+      && data.purchased is bool
+
+      && data.createdBy is string
+      && data.createdBy.size() > 0;
+  }
+
+  allow read: if isHouseMember(houseId);
+
+  allow create: if isHouseMember(houseId)
+    && validShoppingItem(request.resource.data)
+    && request.resource.data.createdBy == request.auth.uid
+    && request.resource.data.purchased == false;
+
+  allow update: if isHouseMember(houseId)
+    && validShoppingItem(request.resource.data)
+    && request.resource.data.createdBy == resource.data.createdBy
+    && request.resource.data
+      .diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        'name',
+        'quantity',
+        'purchased'
+      ]);
+
+  allow delete: if isHouseMember(houseId);
+}
           // =========================================
           // 7. GÖREV YÖNETİMİ
           // =========================================

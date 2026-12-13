@@ -14,9 +14,11 @@ void main() {
 
       expect(find.text('FridgeMate'), findsWidgets);
 
-      expect(find.text('Akıllı Ortak Ev Yönetimi'), findsOneWidget);
+      expect(find.text('Hızlı Erişim'), findsOneWidget);
 
-      expect(find.text('Altyapı başarıyla hazırlandı.'), findsOneWidget);
+      expect(find.text('Ortak Evim'), findsOneWidget);
+
+      expect(find.text('Profilim'), findsOneWidget);
 
       expect(find.byIcon(Icons.logout), findsOneWidget);
     });
