@@ -423,5 +423,234 @@ void main() {
         throwsFormatException,
       );
     });
+
+    // ==================================================
+    // 4. KISISEL PROFIL BILGILERI TESTLERI
+    // ==================================================
+
+    group('Personal Profile Tests', () {
+      // TEST 1: Kişisel bilgilerin oluşturulması
+      test('Kisisel profil bilgileri olusturulabilmeli', () {
+        final user = createUser().copyWith(
+          age: 22,
+          occupation: 'Öğrenci',
+          bio: 'Bilgisayar mühendisliği öğrencisiyim.',
+        );
+
+        expect(user.age, 22);
+        expect(user.occupation, 'Öğrenci');
+        expect(user.bio, 'Bilgisayar mühendisliği öğrencisiyim.');
+      });
+
+      // TEST 2: Eski kullanıcı kayıtları
+      test('Eski profiller yeni alanlar olmadan okunabilmeli', () {
+        final user = UserModel.fromMap(baseUserData());
+
+        expect(user.age, isNull);
+        expect(user.occupation, isNull);
+        expect(user.bio, isNull);
+      });
+
+      // TEST 3: Firestore verisini okuma
+      test('fromMap kisisel bilgileri dogru okumali', () {
+        final user = UserModel.fromMap({
+          ...baseUserData(),
+          'age': 22,
+          'occupation': 'Öğrenci',
+          'bio': 'Yazılımla ilgileniyorum.',
+        });
+
+        expect(user.age, 22);
+        expect(user.occupation, 'Öğrenci');
+        expect(user.bio, 'Yazılımla ilgileniyorum.');
+      });
+
+      // TEST 4: Firestore veri formatına dönüştürme
+      test('toMap kisisel bilgileri dogru donusturmeli', () {
+        final user = createUser().copyWith(
+          age: 22,
+          occupation: 'Öğrenci',
+          bio: 'Teknolojiyle ilgileniyorum.',
+        );
+
+        final map = user.toMap();
+
+        expect(map['age'], 22);
+        expect(map['occupation'], 'Öğrenci');
+        expect(map['bio'], 'Teknolojiyle ilgileniyorum.');
+      });
+
+      // TEST 5: Geçersiz yaş
+      test('Negatif yas null olarak okunmali', () {
+        final user = UserModel.fromMap({...baseUserData(), 'age': -5});
+
+        expect(user.age, isNull);
+      });
+
+      // TEST 6: Minimum yaş sınırı
+      test('Sifir yas reddedilmeli', () {
+        final user = UserModel.fromMap({...baseUserData(), 'age': 0});
+
+        expect(user.age, isNull);
+      });
+
+      // TEST 7: Maksimum yaş sınırı
+      test('120 ustundeki yas reddedilmeli', () {
+        final user = UserModel.fromMap({...baseUserData(), 'age': 121});
+
+        expect(user.age, isNull);
+      });
+
+      // TEST 8: Geçerli sınır değerleri
+      test('Gecerli yas sinirlari kabul edilmeli', () {
+        final first = UserModel.fromMap({...baseUserData(), 'age': 1});
+
+        final second = UserModel.fromMap({...baseUserData(), 'age': 120});
+
+        expect(first.age, 1);
+        expect(second.age, 120);
+      });
+
+      // TEST 9: Yanlış veri tipleri
+      test('Yanlis veri tipleri guvenli okunmali', () {
+        final user = UserModel.fromMap({
+          ...baseUserData(),
+          'age': '22',
+          'occupation': 123,
+          'bio': true,
+        });
+
+        expect(user.age, isNull);
+        expect(user.occupation, isNull);
+        expect(user.bio, isNull);
+      });
+
+      // TEST 10: Boş metin bilgileri
+      test('Bos kisisel bilgiler null olarak okunmali', () {
+        final user = UserModel.fromMap({
+          ...baseUserData(),
+          'occupation': '   ',
+          'bio': '',
+        });
+
+        expect(user.occupation, isNull);
+        expect(user.bio, isNull);
+      });
+
+      // TEST 11: Kişisel bilgileri güncelleme
+      test('copyWith kisisel bilgileri guncelleyebilmeli', () {
+        final user = createUser().copyWith(
+          age: 22,
+          occupation: 'Öğrenci',
+          bio: 'Eski açıklama',
+        );
+
+        final updated = user.copyWith(
+          age: 23,
+          occupation: 'Mühendis',
+          bio: 'Yeni açıklama',
+        );
+
+        expect(updated.age, 23);
+        expect(updated.occupation, 'Mühendis');
+        expect(updated.bio, 'Yeni açıklama');
+      });
+
+      // TEST 12: Orijinal nesnenin korunması
+      test('Profil guncellemesi orijinal nesneyi degistirmemeli', () {
+        final user = createUser().copyWith(age: 22, occupation: 'Öğrenci');
+
+        final updated = user.copyWith(age: 23, occupation: 'Mühendis');
+
+        expect(user.age, 22);
+        expect(user.occupation, 'Öğrenci');
+
+        expect(updated.age, 23);
+        expect(updated.occupation, 'Mühendis');
+      });
+
+      // TEST 13: Kişisel bilgileri silme
+      test('copyWith kisisel bilgileri null yapabilmeli', () {
+        final user = createUser().copyWith(
+          age: 22,
+          occupation: 'Öğrenci',
+          bio: 'Örnek açıklama',
+        );
+
+        final updated = user.copyWith(age: null, occupation: null, bio: null);
+
+        expect(updated.age, isNull);
+        expect(updated.occupation, isNull);
+        expect(updated.bio, isNull);
+      });
+
+      // TEST 14: Belirtilmeyen kişisel bilgilerin korunması
+      test('copyWith belirtilmeyen kisisel bilgileri korumali', () {
+        final user = createUser().copyWith(
+          age: 22,
+          occupation: 'Öğrenci',
+          bio: 'Örnek açıklama',
+        );
+
+        final updated = user.copyWith(firstName: 'Yeni');
+
+        expect(updated.firstName, 'Yeni');
+        expect(updated.age, 22);
+        expect(updated.occupation, 'Öğrenci');
+        expect(updated.bio, 'Örnek açıklama');
+      });
+
+      // TEST 15: Ev üyeliğinin korunması
+      test('Profil guncellemesi ev uyeligini etkilememeli', () {
+        final user = createUser();
+
+        final updated = user.copyWith(
+          firstName: 'Yeni',
+          age: 22,
+          occupation: 'Öğrenci',
+        );
+
+        expect(updated.houseId, user.houseId);
+        expect(updated.hasHouse, isTrue);
+        expect(updated.uid, user.uid);
+        expect(updated.email, user.email);
+      });
+
+      // TEST 16: Yaşam tercihleri ve müsaitlik günleri
+      test('Profil guncellemesi tercihleri ve musaitligi korumali', () {
+        final user = createUser();
+
+        final updated = user.copyWith(age: 22, bio: 'Yeni açıklama');
+
+        expect(updated.preferences.toMap(), user.preferences.toMap());
+
+        expect(updated.availableDays, user.availableDays);
+        expect(updated.hasCompletePreferences, isTrue);
+      });
+
+      // TEST 17: İki yönlü veri dönüşümü
+      test('Kisisel bilgiler veri donusumunde kaybolmamali', () {
+        final original = createUser().copyWith(
+          age: 22,
+          occupation: 'Öğrenci',
+          bio: 'Bilgisayar mühendisliği öğrencisiyim.',
+        );
+
+        final restored = UserModel.fromMap(original.toMap());
+
+        expect(restored.toMap(), original.toMap());
+      });
+
+      // TEST 18: Boş alanların Firestore verisine eklenmemesi
+      test('Null kisisel bilgiler Map icine eklenmemeli', () {
+        final user = createUser();
+
+        final map = user.toMap();
+
+        expect(map.containsKey('age'), isFalse);
+        expect(map.containsKey('occupation'), isFalse);
+        expect(map.containsKey('bio'), isFalse);
+      });
+    });
   });
 }
