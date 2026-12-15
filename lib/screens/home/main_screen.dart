@@ -9,6 +9,8 @@ import '../roommate/roommate_screen.dart';
 import '../house/house_screen.dart';
 import '../profile/profile_screen.dart';
 
+import '../../widgets/notification_bell.dart';
+
 import 'home_screen.dart';
 
 class MainScreen extends StatelessWidget {
@@ -16,6 +18,8 @@ class MainScreen extends StatelessWidget {
   final Widget houseScreen;
   final Widget profileScreen;
   final Widget tasksScreen;
+  final String? Function()? currentUserIdProvider;
+  final Widget notificationBell;
 
   const MainScreen({
     super.key,
@@ -23,6 +27,8 @@ class MainScreen extends StatelessWidget {
     this.houseScreen = const HouseScreen(),
     this.profileScreen = const ProfileScreen(),
     this.tasksScreen = const TasksScreen(),
+    this.currentUserIdProvider,
+    this.notificationBell = const NotificationBell(),
   });
 
   @override
@@ -32,18 +38,20 @@ class MainScreen extends StatelessWidget {
       homeScreen: HomeScreen(
         houseScreen: houseScreen,
         profileScreen: profileScreen,
+        currentUserIdProvider: currentUserIdProvider,
+        notificationBell: notificationBell,
       ),
 
-      // Gorev yonetimi
+      // Görev yönetimi
       tasksScreen: tasksScreen,
 
-      // Alisveris yonetimi
+      // Alışveriş yönetimi
       shoppingScreen: const ShoppingScreen(),
 
-      // Gider yonetimi
+      // Gider yönetimi
       expensesScreen: const ExpensesScreen(),
 
-      // Ev arkadasi yonetimi
+      // Ev arkadaşı yönetimi
       roommateScreen: roommateScreen,
     );
   }

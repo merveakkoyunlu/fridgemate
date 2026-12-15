@@ -6,11 +6,12 @@ import 'package:fridgemate/core/navigation/main_navigation.dart';
 import 'package:fridgemate/screens/home/main_screen.dart';
 
 // Firebase baglantisi gerektirmeyen test ana ekrani.
-const testMainScreen = MainScreen(
-  roommateScreen: Center(child: Text('Test Ev Arkadaşı Ekranı')),
-  tasksScreen: Center(child: Text('Test Görev Ekranı')),
+final testMainScreen = MainScreen(
+  currentUserIdProvider: () => null,
+  notificationBell: const SizedBox.shrink(),
+  roommateScreen: const Center(child: Text('Test Ev Arkadaşı Ekranı')),
+  tasksScreen: const Center(child: Text('Test Görev Ekranı')),
 );
-
 // Navigasyon testleri icin uygulama.
 Widget buildTestApp(Widget child) {
   return MaterialApp(

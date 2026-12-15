@@ -27,11 +27,15 @@ import '../../widgets/notification_bell.dart';
 class HomeScreen extends StatefulWidget {
   final Widget houseScreen;
   final Widget profileScreen;
+  final String? Function()? currentUserIdProvider;
+  final Widget notificationBell;
 
   const HomeScreen({
     super.key,
     this.houseScreen = const HouseScreen(),
     this.profileScreen = const ProfileScreen(),
+    this.currentUserIdProvider,
+    this.notificationBell = const NotificationBell(),
   });
 
   @override
@@ -48,11 +52,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // Kullanıcı profilini Firebase üzerinden dinle.
+  // Oturumdaki kullanıcının profilini dinler.
   void _loadUser() {
     _userStream = null;
 
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final provider = widget.currentUserIdProvider;
+
+      final uid = provider != null
+          ? provider()
+          : FirebaseAuth.instance.currentUser?.uid;
 
       if (uid != null) {
         _userStream = UserService().watchUserDetails(uid);
@@ -207,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
 
         actions: [
-          const NotificationBell(),
+          widget.notificationBell,
 
           IconButton(
             icon: const Icon(Icons.logout),

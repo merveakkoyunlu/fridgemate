@@ -45,6 +45,9 @@ Widget buildTestApp() {
     theme: AppTheme.lightTheme,
 
     home: MainScreen(
+      currentUserIdProvider: () => null,
+      notificationBell: const SizedBox.shrink(),
+
       roommateScreen: const Center(child: Text('Test Ev Arkadaşı Ekranı')),
 
       tasksScreen: const Center(child: Text('Test Görev Ekranı')),
