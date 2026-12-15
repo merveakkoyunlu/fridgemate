@@ -10,7 +10,14 @@ import 'package:fridgemate/screens/home/home_screen.dart';
 void main() {
   group('FridgeMate uygulama testleri', () {
     testWidgets('Ana sayfa dogru goruntuleniyor', (WidgetTester tester) async {
-      await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            currentUserIdProvider: () => null,
+            notificationBell: const SizedBox.shrink(),
+          ),
+        ),
+      );
 
       expect(find.text('FridgeMate'), findsWidgets);
 
