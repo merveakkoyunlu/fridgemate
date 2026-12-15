@@ -1,6 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+
+import '../../widgets/profile_photo_menu.dart';
+
 import 'change_password_screen.dart';
 import '../../models/user_model.dart';
 import '../../services/user_service.dart';
@@ -17,6 +23,142 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   UserService? _userService;
   Stream<UserModel>? _profileStream;
+
+  final ImagePicker _imagePicker = ImagePicker();
+
+  Uint8List? _profilePhoto;
+  bool _isPickingPhoto = false;
+
+  // Profil fotoğrafını tam ekran görüntüler.
+  Future<void> _showProfilePhoto() async {
+    final photo = _profilePhoto;
+
+    if (photo == null) {
+      await _openPhotoMenu();
+      return;
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          body: SafeArea(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                InteractiveViewer(
+                  minScale: 1.0,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: Image.memory(
+                      photo,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Text(
+                          'Fotoğraf görüntülenemedi.',
+                          style: TextStyle(color: Colors.white),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: 'Kapat',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                    ),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Profil fotoğrafı seçeneklerini açar.
+  Future<void> _openPhotoMenu() async {
+    if (_isPickingPhoto) return;
+
+    final action = await ProfilePhotoMenu.show(
+      context,
+      hasPhoto: _profilePhoto != null,
+    );
+
+    if (!mounted || action == null) return;
+
+    switch (action) {
+      case ProfilePhotoAction.camera:
+        await _pickProfilePhoto(ImageSource.camera);
+        break;
+
+      case ProfilePhotoAction.gallery:
+        await _pickProfilePhoto(ImageSource.gallery);
+        break;
+
+      case ProfilePhotoAction.remove:
+        setState(() {
+          _profilePhoto = null;
+        });
+        break;
+    }
+  }
+
+  // Kamera veya galeriden fotoğraf seçer.
+  Future<void> _pickProfilePhoto(ImageSource source) async {
+    if (_isPickingPhoto) return;
+
+    setState(() {
+      _isPickingPhoto = true;
+    });
+
+    try {
+      final photo = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+
+      if (photo == null) return;
+
+      final bytes = await photo.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _profilePhoto = bytes;
+      });
+    } catch (e) {
+      debugPrint('Profil fotoğrafı seçme hatası: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Fotoğraf seçilemedi. Lütfen tekrar deneyin.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPickingPhoto = false;
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -168,19 +310,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Column(
       children: [
-        CircleAvatar(
-          radius: 48,
-          backgroundColor: AppColors.lightLavender,
-
-          child: Text(
-            initial,
-
-            style: const TextStyle(
-              fontSize: 40,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primary,
+        Stack(
+          children: [
+            GestureDetector(
+              onTap: _isPickingPhoto ? null : _showProfilePhoto,
+              child: CircleAvatar(
+                radius: 48,
+                backgroundColor: AppColors.lightLavender,
+                backgroundImage: _profilePhoto != null
+                    ? MemoryImage(_profilePhoto!)
+                    : null,
+                child: _isPickingPhoto
+                    ? const CircularProgressIndicator(color: AppColors.primary)
+                    : _profilePhoto == null
+                    ? Text(
+                        initial,
+                        style: const TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : null,
+              ),
             ),
-          ),
+
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Tooltip(
+                message: 'Profil fotoğrafını değiştir',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _isPickingPhoto ? null : _openPhotoMenu,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.scaffoldBackgroundColor,
+                            width: 2.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          color: Colors.white,
+                          size: 17,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
 
         const SizedBox(height: 16),
