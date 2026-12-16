@@ -268,6 +268,57 @@ service cloud.firestore {
     }
 
 
+    // Profil fotoğrafları
+    match /profilePhotos/{userId} {
+
+      // İki kullanıcının aynı evde olduğunu kontrol eder.
+      function sharesHouseWithUser() {
+        let houseId = get(
+          userPath(request.auth.uid)
+        ).data.get('houseId', null);
+
+        return houseId is string
+          && houseId.size() > 0
+          && isHouseMember(houseId)
+          && exists(memberPath(houseId, userId))
+          && get(userPath(userId)).data.get('houseId', null)
+            == houseId;
+      }
+
+      // Fotoğrafın veri türünü ve boyutunu doğrular.
+      function validProfilePhoto() {
+        let data = request.resource.data;
+
+        return data.keys().hasAll([
+            'photo',
+            'updatedAt'
+          ])
+
+          && data.keys().hasOnly([
+            'photo',
+            'updatedAt'
+          ])
+
+          && data.photo is bytes
+          && data.photo.size() > 0
+          && data.photo.size() <= 51200
+
+          && data.updatedAt == request.time;
+      }
+
+      allow get: if signedIn()
+        && (
+          isSelf(userId)
+          || sharesHouseWithUser()
+        );
+
+      allow list: if false;
+
+      allow create, update: if isSelf(userId)
+        && validProfilePhoto();
+
+      allow delete: if isSelf(userId);
+    }
 
     // =========================================
     // 2. EV ARKADAŞI EŞLEŞTİRME PROFİLİ
