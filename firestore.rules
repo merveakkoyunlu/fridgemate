@@ -593,6 +593,244 @@ service cloud.firestore {
 
     match /houses/{houseId} {
 
+      function recurringTemplatePath(templateId) {
+        return /databases/$(database)/documents/houses/$(houseId)/recurringBills/$(templateId);
+      }
+
+      function recurringOccurrencePath(occurrenceId) {
+        return /databases/$(database)/documents/houses/$(houseId)/recurringBillOccurrences/$(occurrenceId);
+      }
+
+      function recurringOccurrenceId(templateId, year, month) {
+        return 'rec_' + templateId + '_' + financePeriodId(year, month);
+      }
+
+      function validRecurringPeriod(year, month) {
+        let earliest = request.time - duration.value(12, 'h');
+        let latest = request.time + duration.value(14, 'h');
+
+        return validFinancePeriod(year, month)
+          && (
+            (
+              year == earliest.year()
+              && month == earliest.month()
+            )
+            || (
+              year == latest.year()
+              && month == latest.month()
+            )
+          );
+      }
+
+      function validRecurringDueDate(date, template, year, month) {
+        return date is timestamp
+          && date.year() == year
+          && date.month() == month
+          && date == timestamp.date(
+            date.year(),
+            date.month(),
+            date.day()
+          )
+          && (
+            date.day() == template.dueDay
+            || (
+              date.day() < template.dueDay
+              && (date + duration.value(1, 'd')).month() != month
+            )
+          );
+      }
+
+      function validRecurringParticipants(ids) {
+        return validParticipantList(ids)
+          && validFinanceMember(ids[0])
+          && (ids.size() < 2 || validFinanceMember(ids[1]))
+          && (ids.size() < 3 || validFinanceMember(ids[2]))
+          && (ids.size() < 4 || validFinanceMember(ids[3]))
+          && (ids.size() < 5 || validFinanceMember(ids[4]))
+          && (ids.size() < 6 || validFinanceMember(ids[5]))
+          && (ids.size() < 7 || validFinanceMember(ids[6]));
+      }
+
+      function validRecurringBillLink(billId, data) {
+        let path = recurringOccurrencePath(billId);
+
+        return !exists(path)
+          && getAfter(path).data.billId == billId
+          && getAfter(path).data.createdBy == request.auth.uid
+          && getAfter(path).data.createdAt == request.time
+          && validRecurringParticipants(data.participantIds);
+      }
+
+      // Tekrarlanan fatura sablonlari.
+      match /recurringBills/{templateId} {
+
+        function templateFields() {
+          return [
+            'title',
+            'billType',
+            'amountKurus',
+            'participantIds',
+            'dueDay',
+            'startYear',
+            'startMonth',
+            'isActive',
+            'createdBy',
+            'createdAt',
+            'updatedAt'
+          ];
+        }
+
+        function validTemplate(data) {
+          return data.keys().hasAll(templateFields())
+            && data.keys().hasOnly(templateFields())
+            && validFinanceTitle(data.title)
+            && validBillType(data.billType)
+            && validFinanceAmount(data.amountKurus)
+            && validParticipantList(data.participantIds)
+            && data.dueDay is int
+            && data.dueDay >= 1
+            && data.dueDay <= 31
+            && validFinancePeriod(
+              data.startYear,
+              data.startMonth
+            )
+            && data.isActive is bool
+            && validFinanceId(data.createdBy)
+            && validFinanceTimestamps(data);
+        }
+
+        function validTemplateUpdate() {
+          let data = request.resource.data;
+          let changes = data.diff(resource.data).affectedKeys();
+
+          return changes.hasOnly([
+              'title',
+              'billType',
+              'amountKurus',
+              'participantIds',
+              'dueDay',
+              'startYear',
+              'startMonth',
+              'isActive',
+              'updatedAt'
+            ])
+            && (
+              (
+                data.isActive == false
+                && changes.hasOnly([
+                  'isActive',
+                  'updatedAt'
+                ])
+              )
+              || validFinanceParticipants(data.participantIds)
+            );
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validFinanceId(templateId)
+          && validTemplate(request.resource.data)
+          && validFinanceCreation(request.resource.data)
+          && validFinanceParticipants(
+            request.resource.data.participantIds
+          )
+          && request.resource.data.isActive == true;
+
+        allow update: if signedIn()
+          && canManageFinance(resource.data)
+          && validTemplate(request.resource.data)
+          && validTemplateUpdate();
+
+        allow delete: if signedIn()
+          && canManageFinance(resource.data);
+      }
+
+      // Kalici aylik fatura uretim kayitlari.
+      match /recurringBillOccurrences/{occurrenceId} {
+
+        function validOccurrence(data) {
+          return data.keys().hasAll([
+              'templateId',
+              'billId',
+              'year',
+              'month',
+              'createdBy',
+              'createdAt'
+            ])
+            && data.keys().hasOnly([
+              'templateId',
+              'billId',
+              'year',
+              'month',
+              'createdBy',
+              'createdAt'
+            ])
+            && validFinanceId(data.templateId)
+            && validFinanceId(data.billId)
+            && validRecurringPeriod(data.year, data.month)
+            && data.billId == occurrenceId
+            && occurrenceId == recurringOccurrenceId(
+              data.templateId,
+              data.year,
+              data.month
+            )
+            && data.createdBy == request.auth.uid
+            && data.createdAt == request.time;
+        }
+
+        function matchesRecurringTemplate(bill, template, data) {
+          return template.isActive == true
+            && data.year * 12 + data.month
+              >= template.startYear * 12 + template.startMonth
+            && bill.title == template.title
+            && bill.billType == template.billType
+            && bill.amountKurus == template.amountKurus
+            && bill.participantIds == template.participantIds
+            && bill.createdBy == request.auth.uid
+            && bill.createdAt == request.time
+            && bill.updatedAt == request.time
+            && validRecurringDueDate(
+              bill.dueDate,
+              template,
+              data.year,
+              data.month
+            )
+            && (
+              bill.participantIds.size() < 8
+              || validFinanceMember(bill.participantIds[7])
+            );
+        }
+
+        function validOccurrenceCreation() {
+          let data = request.resource.data;
+          let template = get(
+            recurringTemplatePath(data.templateId)
+          ).data;
+          let bill = getAfter(
+            upcomingBillPath(data.billId)
+          ).data;
+
+          return !exists(upcomingBillPath(data.billId))
+            && !exists(expensePath('bill_' + data.billId))
+            && matchesRecurringTemplate(
+              bill,
+              template,
+              data
+            );
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validOccurrence(request.resource.data)
+          && validOccurrenceCreation();
+
+        allow update, delete: if false;
+      }
+
+
+
       function validFinancePeriod(year, month) {
         return year is int
           && year >= 1
@@ -891,6 +1129,18 @@ service cloud.firestore {
 
       // Henuz odenmemis faturalar.
       match /upcomingBills/{billId} {
+
+        allow create: if isHouseMember(houseId)
+          && billId.matches('^rec_.+')
+          && validFinanceId(billId)
+          && validUpcomingBill(request.resource.data)
+          && validFinanceCreation(request.resource.data)
+          && validRecurringBillLink(
+            billId,
+            request.resource.data
+          );
+
+
 
         function upcomingBillFields() {
           return [
