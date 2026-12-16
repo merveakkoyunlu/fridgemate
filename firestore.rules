@@ -3,10 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // =========================================
-    // 0. ORTAK YARDIMCI FONKSİYONLAR
-    // =========================================
-
+    // Ortak yardımcı fonksiyonlar
     function signedIn() {
       return request.auth != null;
     }
@@ -62,7 +59,21 @@ service cloud.firestore {
         && days.toSet().size() == days.size();
     }
 
-    // Ev arkadaşı arama tercihlerinin doğrulanması.
+    // Kullanıcının okuduğu bildirimler
+    match /users/{userId}/notificationReads/{notificationId} {
+
+      allow read: if request.auth != null
+        && request.auth.uid == userId;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['readAt'])
+        && request.resource.data.readAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Ev arkadaşı arama tercihlerinin doğrulanması
     function validSearchPreferences(p) {
       return p is map
 
@@ -106,7 +117,38 @@ service cloud.firestore {
           'lookingForHome'
         ];
     }
-    // Yayınlanan ev arkadaşı profilinin belge yolu.
+
+    // Kişisel profil bilgilerinin doğrulanması
+    function validPersonalDetails(data) {
+      return (
+          !('age' in data)
+          || (
+            data.age is int
+            && data.age >= 1
+            && data.age <= 120
+          )
+        )
+
+        && (
+          !('occupation' in data)
+          || (
+            data.occupation is string
+            && data.occupation.trim().size() > 0
+            && data.occupation.size() <= 60
+          )
+        )
+
+        && (
+          !('bio' in data)
+          || (
+            data.bio is string
+            && data.bio.trim().size() > 0
+            && data.bio.size() <= 250
+          )
+        );
+    }
+
+    // Yayınlanan ev arkadaşı profilinin belge yolu
     function roommateProfilePath(userId) {
       return /databases/$(database)/documents/roommateProfiles/$(userId);
     }
@@ -136,10 +178,7 @@ service cloud.firestore {
         );
     }
 
-    // Kullanıcının mevcut ev üyeliği korunur.
-    // İlk üyelik yalnızca yeni üyelik belgesiyle
-    // birlikte oluşturulabilir.
-
+    // Kullanıcının ev üyeliği değişikliklerini doğrular.
     function validHouseIdUpdate(userId) {
       let oldHouseId = resource.data.get('houseId', null);
 
@@ -164,11 +203,7 @@ service cloud.firestore {
         );
     }
 
-
-    // YENİ:
-    // Profildeki müsaitlik bilgisi değiştirildiğinde
-    // varsa ev üyeliğindeki bilgiyle tutarlı olmalıdır.
-
+    // Profil ve ev üyeliği müsaitlik bilgilerinin tutarlılığı
     function validProfileAvailabilityUpdate(userId) {
       let houseId =
         request.resource.data.get('houseId', null);
@@ -200,11 +235,7 @@ service cloud.firestore {
         );
     }
 
-
-    // YENİ:
-    // Üyelik oluşturulurken görünen ad ve müsaitlik
-    // bilgileri kullanıcının profiliyle doğrulanır.
-
+    // Ev üyeliği ile kullanıcı profilini doğrular.
     function validMemberProfile(userId) {
       let profile = getAfter(userPath(userId)).data;
 
@@ -229,17 +260,52 @@ service cloud.firestore {
           == profileDays.toSet();
     }
 
+    // Profil adı güncellemelerini doğrular.
+    function validProfileNameUpdate(userId) {
+      let data = request.resource.data;
+      let houseId = data.get('houseId', null);
 
-    // =========================================
-    // 1. KULLANICI PROFİLİ
-    // =========================================
+      return !data.diff(resource.data)
+          .affectedKeys()
+          .hasAny(['firstName', 'lastName'])
 
+        || (
+          data.firstName is string
+          && data.lastName is string
 
+          && data.firstName.trim().size() > 0
+          && data.firstName.size() <= 60
+
+          && data.lastName.trim().size() > 0
+          && data.lastName.size() <= 60
+
+          && (
+            !existsAfter(roommateProfilePath(userId))
+
+            || getAfter(
+              roommateProfilePath(userId)
+            ).data.displayName ==
+              data.firstName.trim() + ' ' +
+              data.lastName.trim()
+          )
+
+          && (
+            houseId == null
+
+            || getAfter(
+              memberPath(houseId, userId)
+            ).data.displayName ==
+              data.firstName.trim() + ' ' +
+              data.lastName.trim()
+          )
+        );
+    }
+
+    // Kullanıcı profilleri
     match /users/{userId} {
 
       allow read: if isSelf(userId);
 
-      // Yeni kullanıcı profili oluşturma.
       allow create: if isSelf(userId)
 
         && request.resource.data.uid == userId
@@ -253,9 +319,10 @@ service cloud.firestore {
           || validSearchPreferences(
             request.resource.data.searchPreferences
           )
-        );
+        )
 
-      // Kullanıcı profilini güncelleme.
+        && validPersonalDetails(request.resource.data);
+
       allow update: if isSelf(userId)
 
         && request.resource.data.uid == userId
@@ -264,9 +331,12 @@ service cloud.firestore {
 
         && validProfileAvailabilityUpdate(userId)
 
-        && validSearchPreferencesUpdate(userId);
-    }
+        && validSearchPreferencesUpdate(userId)
 
+        && validPersonalDetails(request.resource.data)
+
+        && validProfileNameUpdate(userId);
+    }
 
     // Profil fotoğrafları
     match /profilePhotos/{userId} {
@@ -320,17 +390,11 @@ service cloud.firestore {
       allow delete: if isSelf(userId);
     }
 
-    // =========================================
-    // 2. EV ARKADAŞI EŞLEŞTİRME PROFİLİ
-    // =========================================
-
-
+    // Ev arkadaşı eşleştirme profilleri
     match /roommateProfiles/{userId} {
 
-      // Giriş yapan kullanıcılar yayınlanan profilleri okuyabilir.
       allow read: if signedIn();
 
-      // Yaşam tarzı tercihlerinin ve profil bilgilerinin kontrolü.
       function validRoommateProfile() {
         return isSelf(userId)
 
@@ -354,6 +418,13 @@ service cloud.firestore {
           && request.resource.data.displayName is string
 
           && request.resource.data.displayName.size() > 0
+
+          && request.resource.data.displayName ==
+            (
+              getAfter(userPath(userId)).data.firstName.trim()
+              + ' ' +
+              getAfter(userPath(userId)).data.lastName.trim()
+            )
 
           && request.resource.data.updatedAt == request.time
 
@@ -386,56 +457,42 @@ service cloud.firestore {
             in ['individual', 'shared', 'flexible'];
       }
 
-  // Konum, bütçe ve ev arama tercihlerinin kontrolü.
-  function validPublishedSearchPreferences() {
-    return 'searchPreferences' in request.resource.data
+      function validPublishedSearchPreferences() {
+        return 'searchPreferences' in request.resource.data
 
-      && validSearchPreferences(
-        request.resource.data.searchPreferences
-      )
+          && validSearchPreferences(
+            request.resource.data.searchPreferences
+          )
 
-      && request.resource.data.searchPreferences ==
-        getAfter(userPath(userId)).data.searchPreferences;
-  }
+          && request.resource.data.searchPreferences ==
+            getAfter(userPath(userId)).data.searchPreferences;
+      }
 
-  // Eski yayınlanmış profiller için geçiş kontrolü.
-  function legacyProfileUpdate() {
-    return !('searchPreferences' in resource.data)
+      function legacyProfileUpdate() {
+        return !('searchPreferences' in resource.data)
 
-      && !('searchPreferences' in request.resource.data)
+          && !('searchPreferences' in request.resource.data)
 
-      && !(
-        'searchPreferences' in
-        getAfter(userPath(userId)).data
-      );
-  }
+          && !(
+            'searchPreferences' in
+            getAfter(userPath(userId)).data
+          );
+      }
 
-  // Yeni profil yayınlama.
-  allow create: if validRoommateProfile()
+      allow create: if validRoommateProfile()
+        && validPublishedSearchPreferences();
 
-    && validPublishedSearchPreferences();
+      allow update: if validRoommateProfile()
+        && (
+          validPublishedSearchPreferences()
+          || legacyProfileUpdate()
+        );
 
-  // Mevcut profili güncelleme.
-  allow update: if validRoommateProfile()
+      allow delete: if isSelf(userId);
+    }
 
-    && (
-      validPublishedSearchPreferences()
-      || legacyProfileUpdate()
-    );
-
-  // Kullanıcı yalnızca kendi profilini yayından kaldırabilir.
-  allow delete: if isSelf(userId);
-}
-
-
-
-    // =========================================
-    // 3. TANIŞMA İSTEKLERİ
-    // =========================================
-
+    // Ev arkadaşı istekleri
     match /roommateRequests/{requestId} {
-
-      // Yalnızca gönderen ve alıcı okuyabilir.
 
       allow read: if request.auth != null
         && (
@@ -443,14 +500,12 @@ service cloud.firestore {
           || request.auth.uid == resource.data.receiverId
         );
 
-
-      // Yeni tanışma isteği oluşturma.
-
       allow create: if request.auth != null
 
         && request.resource.data.senderId == request.auth.uid
 
         && request.resource.data.receiverId is string
+
         && request.resource.data.receiverId != request.auth.uid
 
         && requestId ==
@@ -478,11 +533,13 @@ service cloud.firestore {
         ])
 
         && request.resource.data.senderName is string
+
         && request.resource.data.receiverName is string
 
         && request.resource.data.status == 'pending'
 
         && request.resource.data.createdAt == request.time
+
         && request.resource.data.updatedAt == request.time
 
         && request.resource.data.senderName ==
@@ -494,9 +551,6 @@ service cloud.firestore {
           get(
             /databases/$(database)/documents/roommateProfiles/$(request.resource.data.receiverId)
           ).data.displayName;
-
-
-      // Yalnızca alıcı isteği kabul veya reddedebilir.
 
       allow update: if request.auth != null
 
@@ -514,22 +568,16 @@ service cloud.firestore {
           .affectedKeys()
           .hasOnly(['status', 'updatedAt']);
 
-
-      // Gönderen yalnızca bekleyen isteğini iptal edebilir.
-
       allow delete: if request.auth != null
+
         && request.auth.uid == resource.data.senderId
+
         && resource.data.status == 'pending';
     }
 
-
-    // =========================================
-    // ÖZEL MESAJLAŞMA
-    // =========================================
-
+    // Ev arkadaşı mesajlaşması
     match /roommateRequests/{requestId}/messages/{messageId} {
 
-      // Kullanıcının sohbet erişim yetkisini kontrol eder.
       function canAccessChat() {
         let parentRequest = get(
           /databases/$(database)/documents/roommateRequests/$(requestId)
@@ -541,15 +589,12 @@ service cloud.firestore {
 
           && (
             request.auth.uid == parentRequest.data.senderId
-
             || request.auth.uid == parentRequest.data.receiverId
           );
       }
 
-      // Yalnızca sohbetin iki tarafı mesajları okuyabilir.
       allow read: if canAccessChat();
 
-      // Kullanıcı yalnızca kendi adına mesaj gönderebilir.
       allow create: if canAccessChat()
 
         && request.resource.data.keys().hasAll([
@@ -574,31 +619,16 @@ service cloud.firestore {
 
         && request.resource.data.createdAt == request.time;
 
-      // Gönderilen mesajlar değiştirilemez ve silinemez.
       allow update, delete: if false;
     }
 
-
-
-    // =========================================
-    // 4. EV DAVET KODLARI
-    // =========================================
-
+    // Ev davet kodları
     match /houseInvites/{code} {
-
-      // Giriş yapmış kullanıcı belirli bir davet
-      // kodunu sorgulayabilir.
 
       allow get: if signedIn()
         && validInviteCode(code);
 
-      // Tüm davet kodlarının listelenmesi yasaktır.
-
       allow list: if false;
-
-
-      // Davet kodu yalnızca ilgili evin oluşturulması
-      // sırasında kaydedilebilir.
 
       allow create: if signedIn()
 
@@ -615,6 +645,7 @@ service cloud.firestore {
         ])
 
         && request.resource.data.houseId is string
+
         && request.resource.data.houseId.size() > 0
 
         && request.resource.data.createdAt == request.time
@@ -631,27 +662,15 @@ service cloud.firestore {
           housePath(request.resource.data.houseId)
         ).data.inviteCode == code;
 
-
-      // Mevcut davet kodu başka bir eve aktarılamaz.
-
       allow update, delete: if false;
     }
 
-
-    // =========================================
-    // 5. ORTAK EV YÖNETİMİ
-    // =========================================
-
+    // Ev yönetimi
     match /houses/{houseId} {
-
-      // Yalnızca ilgili evin üyeleri okuyabilir.
 
       allow get: if isHouseMember(houseId);
 
       allow list: if false;
-
-
-      // Yeni ev oluşturma.
 
       allow create: if signedIn()
 
@@ -680,6 +699,7 @@ service cloud.firestore {
         )
 
         && request.resource.data.createdAt == request.time
+
         && request.resource.data.updatedAt == request.time
 
         && getAfter(
@@ -698,9 +718,6 @@ service cloud.firestore {
           invitePath(request.resource.data.inviteCode)
         ).data.houseId == houseId;
 
-
-      // Ev adını yalnızca ev yöneticisi değiştirebilir.
-
       allow update: if isHouseOwner(houseId)
 
         && request.resource.data
@@ -712,25 +729,12 @@ service cloud.firestore {
 
         && request.resource.data.updatedAt == request.time;
 
-
-      // Ev silme işlemi henüz desteklenmiyor.
-
       allow delete: if false;
 
-
-      // =========================================
-      // 6. EV ÜYELERİ
-      // =========================================
-
+      // Ev üyeleri
       match /members/{userId} {
 
-        // Ev üyeleri birbirlerinin üyelik bilgilerini
-        // görüntüleyebilir.
-
         allow read: if isHouseMember(houseId);
-
-
-        // Yeni üyelik oluşturma.
 
         allow create: if isSelf(userId)
 
@@ -753,15 +757,12 @@ service cloud.firestore {
           ])
 
           && request.resource.data.displayName is string
+
           && request.resource.data.displayName.size() > 0
 
           && validAvailableDays(
             request.resource.data.availableDays
           )
-
-          // YENİ:
-          // Görünen ad ve müsaitlik bilgileri
-          // kullanıcı profiliyle eşleşmelidir.
 
           && validMemberProfile(userId)
 
@@ -773,19 +774,13 @@ service cloud.firestore {
             request.resource.data.joinCode
           )
 
-          // Kullanıcının önceden başka evi olmamalıdır.
-
           && get(
             userPath(userId)
           ).data.get('houseId', null) == null
 
-          // Kullanıcı profili aynı işlemde güncellenmelidir.
-
           && getAfter(
             userPath(userId)
           ).data.houseId == houseId
-
-          // Davet kodu gerçekten bu eve ait olmalıdır.
 
           && getAfter(
             invitePath(request.resource.data.joinCode)
@@ -795,8 +790,6 @@ service cloud.firestore {
             housePath(houseId)
           ).data.inviteCode
             == request.resource.data.joinCode
-
-          // Yönetici ve normal üye ayrımı.
 
           && (
             (
@@ -808,7 +801,9 @@ service cloud.firestore {
                 housePath(houseId)
               ).data.ownerId == userId
             )
+
             ||
+
             (
               request.resource.data.role == 'member'
 
@@ -818,10 +813,7 @@ service cloud.firestore {
             )
           );
 
-
-        // Kullanıcı yalnızca kendi müsaitlik
-        // günlerini güncelleyebilir.
-
+        // Kullanıcı kendi müsaitlik bilgisini güncelleyebilir.
         allow update: if isSelf(userId)
 
           && isHouseMember(houseId)
@@ -844,346 +836,340 @@ service cloud.firestore {
           ).data.availableDays
             == request.resource.data.availableDays;
 
+        // Kullanıcı kendi görünen ismini güncelleyebilir.
+        allow update: if isSelf(userId)
 
-        // Üyelik silme işlemi henüz desteklenmiyor.
+          && isHouseMember(houseId)
+
+          && getAfter(
+            userPath(userId)
+          ).data.houseId == houseId
+
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['displayName'])
+
+          && request.resource.data.displayName ==
+            (
+              getAfter(
+                userPath(userId)
+              ).data.firstName.trim() + ' ' +
+
+              getAfter(
+                userPath(userId)
+              ).data.lastName.trim()
+            );
 
         allow delete: if false;
       }
 
-match /shopping/{itemId} {
+      // Alışveriş listesi
+      match /shopping/{itemId} {
 
-  function shoppingFields() {
-    return [
-      'name',
-      'quantity',
-      'purchased',
-      'createdBy'
-    ];
-  }
+        function shoppingFields() {
+          return [
+            'name',
+            'quantity',
+            'purchased',
+            'createdBy'
+          ];
+        }
 
-  function validShoppingItem(data) {
-    return data.keys().hasAll(shoppingFields())
-      && data.keys().hasOnly(shoppingFields())
+        function validShoppingItem(data) {
+          return data.keys().hasAll(shoppingFields())
 
-      && data.name is string
-      && data.name.trim().size() > 0
-      && data.name.size() <= 100
+            && data.keys().hasOnly(shoppingFields())
 
-      && data.quantity is string
-      && data.quantity.trim().size() > 0
-      && data.quantity.size() <= 50
+            && data.name is string
+            && data.name.trim().size() > 0
+            && data.name.size() <= 100
 
-      && data.purchased is bool
+            && data.quantity is string
+            && data.quantity.trim().size() > 0
+            && data.quantity.size() <= 50
 
-      && data.createdBy is string
-      && data.createdBy.size() > 0;
-  }
+            && data.purchased is bool
 
-  allow read: if isHouseMember(houseId);
+            && data.createdBy is string
+            && data.createdBy.size() > 0;
+        }
 
-  allow create: if isHouseMember(houseId)
-    && validShoppingItem(request.resource.data)
-    && request.resource.data.createdBy == request.auth.uid
-    && request.resource.data.purchased == false;
+        allow read: if isHouseMember(houseId);
 
-  allow update: if isHouseMember(houseId)
-    && validShoppingItem(request.resource.data)
-    && request.resource.data.createdBy == resource.data.createdBy
-    && request.resource.data
-      .diff(resource.data)
-      .affectedKeys()
-      .hasOnly([
-        'name',
-        'quantity',
-        'purchased'
-      ]);
+        allow create: if isHouseMember(houseId)
 
-  allow delete: if isHouseMember(houseId);
-}
-          // =========================================
-          // 7. GÖREV YÖNETİMİ
-          // =========================================
+          && validShoppingItem(request.resource.data)
 
-          match /tasks/{taskId} {
+          && request.resource.data.createdBy == request.auth.uid
 
-            // Görev belgesinin zorunlu alanları.
-            function taskFields() {
-              return [
-                'title',
-                'description',
-                'weight',
-                'dueDate',
-                'assignedTo',
-                'assignedAt',
-                'createdBy',
-                'status',
-                'createdAt',
-                'updatedAt',
-                'completedAt',
-                'completedBy'
-              ];
-            }
+          && request.resource.data.purchased == false;
 
-            // Temel görev bilgilerinin doğrulanması.
-            function validTaskFields(data) {
-              return data.keys().hasAll(taskFields())
-                && data.keys().hasOnly(taskFields())
+        allow update: if isHouseMember(houseId)
 
-                && data.title is string
-                && data.title.trim().size() > 0
-                && data.title.size() <= 100
+          && validShoppingItem(request.resource.data)
 
-                && data.description is string
-                && data.description.size() <= 500
+          && request.resource.data.createdBy
+            == resource.data.createdBy
 
-                && data.weight is int
-                && data.weight >= 1
-                && data.weight <= 5
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'name',
+              'quantity',
+              'purchased'
+            ]);
 
-                && data.dueDate is timestamp
+        allow delete: if isHouseMember(houseId);
+      }
 
-                && data.createdBy is string
-                && data.createdBy.size() > 0
+      // Görev yönetimi
+      match /tasks/{taskId} {
 
-                && data.status in [
-                  'pending',
-                  'completed'
-                ]
+        function taskFields() {
+          return [
+            'title',
+            'description',
+            'weight',
+            'dueDate',
+            'assignedTo',
+            'assignedAt',
+            'createdBy',
+            'status',
+            'createdAt',
+            'updatedAt',
+            'completedAt',
+            'completedBy'
+          ];
+        }
 
-                && data.createdAt is timestamp
-                && data.updatedAt is timestamp
+        function validTaskFields(data) {
+          return data.keys().hasAll(taskFields())
 
-                && data.updatedAt >= data.createdAt;
-            }
+            && data.keys().hasOnly(taskFields())
 
-            // Görev yalnızca aynı evdeki bir üyeye
-            // atanabilir.
-            function validTaskAssignment(data) {
-              return (
-                  data.assignedTo == null
-                  && data.assignedAt == null
+            && data.title is string
+            && data.title.trim().size() > 0
+            && data.title.size() <= 100
+
+            && data.description is string
+            && data.description.size() <= 500
+
+            && data.weight is int
+            && data.weight >= 1
+            && data.weight <= 5
+
+            && data.dueDate is timestamp
+
+            && data.createdBy is string
+            && data.createdBy.size() > 0
+
+            && data.status in [
+              'pending',
+              'completed'
+            ]
+
+            && data.createdAt is timestamp
+            && data.updatedAt is timestamp
+            && data.updatedAt >= data.createdAt;
+        }
+
+        function validTaskAssignment(data) {
+          return (
+              data.assignedTo == null
+              && data.assignedAt == null
+            )
+
+            || (
+              data.assignedTo is string
+
+              && data.assignedTo.matches('^[^/]+$')
+
+              && data.assignedAt is timestamp
+
+              && data.assignedAt >= data.createdAt
+
+              && data.assignedAt <= request.time
+
+              && exists(
+                memberPath(
+                  houseId,
+                  data.assignedTo
                 )
-
-                || (
-                  data.assignedTo is string
-                  && data.assignedTo.matches('^[^/]+$')
-
-                  && data.assignedAt is timestamp
-
-                  && data.assignedAt >= data.createdAt
-                  && data.assignedAt <= request.time
-
-                  && exists(
-                    memberPath(
-                      houseId,
-                      data.assignedTo
-                    )
-                  )
-                );
-            }
-
-            // Bekleyen görevde tamamlanma bilgileri
-            // bulunmamalıdır.
-            function validPendingTask(data) {
-              return data.status == 'pending'
-                && data.completedAt == null
-                && data.completedBy == null;
-            }
-
-            // Tamamlanmış görevde atama ve tamamlama
-            // bilgileri tutarlı olmalıdır.
-            function validCompletedTask(data) {
-              return data.status == 'completed'
-
-                && data.assignedTo is string
-                && data.assignedAt is timestamp
-
-                && data.completedBy == data.assignedTo
-                && data.completedAt is timestamp
-
-                && data.completedAt >= data.assignedAt
-                && data.completedAt == request.time;
-            }
-
-            // Görevi oluşturan kullanıcı veya
-            // ev yöneticisi görevi yönetebilir.
-            function canManageTask() {
-              return isHouseMember(houseId)
-
-                && (
-                  resource.data.createdBy
-                    == request.auth.uid
-
-                  || isHouseOwner(houseId)
-                );
-            }
-
-            // Atama değiştiğinde sunucu zamanı kullanılır.
-            // Atanan kişi değişmediyse eski tarih korunur.
-            function validAssignmentUpdate() {
-              let oldData = resource.data;
-              let newData = request.resource.data;
-
-              return (
-                  oldData.assignedTo == newData.assignedTo
-
-                  && oldData.assignedAt
-                    == newData.assignedAt
-                )
-
-                || (
-                  oldData.assignedTo != newData.assignedTo
-
-                  && (
-                    (
-                      newData.assignedTo == null
-                      && newData.assignedAt == null
-                    )
-
-                    || (
-                      newData.assignedTo is string
-                      && newData.assignedAt == request.time
-                    )
-                  )
-                );
-            }
-
-            // =====================================
-            // GÖREVLERİ OKUMA
-            // =====================================
-
-            allow read: if isHouseMember(houseId);
-
-
-            // =====================================
-            // YENİ GÖREV OLUŞTURMA
-            // =====================================
-
-            allow create: if isHouseMember(houseId)
-
-              && validTaskFields(
-                request.resource.data
               )
+            );
+        }
 
-              && validTaskAssignment(
-                request.resource.data
-              )
+        function validPendingTask(data) {
+          return data.status == 'pending'
+            && data.completedAt == null
+            && data.completedBy == null;
+        }
 
-              && validPendingTask(
-                request.resource.data
-              )
+        function validCompletedTask(data) {
+          return data.status == 'completed'
 
-              && request.resource.data.createdBy
+            && data.assignedTo is string
+
+            && data.assignedAt is timestamp
+
+            && data.completedBy == data.assignedTo
+
+            && data.completedAt is timestamp
+
+            && data.completedAt >= data.assignedAt
+
+            && data.completedAt == request.time;
+        }
+
+        function canManageTask() {
+          return isHouseMember(houseId)
+
+            && (
+              resource.data.createdBy
                 == request.auth.uid
 
-              && request.resource.data.createdAt
-                == request.time
+              || isHouseOwner(houseId)
+            );
+        }
 
-              && request.resource.data.updatedAt
-                == request.time
+        function validAssignmentUpdate() {
+          let oldData = resource.data;
+          let newData = request.resource.data;
+
+          return (
+              oldData.assignedTo == newData.assignedTo
+
+              && oldData.assignedAt
+                == newData.assignedAt
+            )
+
+            || (
+              oldData.assignedTo != newData.assignedTo
 
               && (
-                request.resource.data.assignedTo == null
+                (
+                  newData.assignedTo == null
+                  && newData.assignedAt == null
+                )
 
-                || request.resource.data.assignedAt
-                  == request.time
-              );
-
-
-            // =====================================
-            // BEKLEYEN GÖREVİ DÜZENLEME VE ATAMA
-            // =====================================
-
-            allow update: if canManageTask()
-
-              && resource.data.status == 'pending'
-
-              && validTaskFields(
-                request.resource.data
+                || (
+                  newData.assignedTo is string
+                  && newData.assignedAt == request.time
+                )
               )
+            );
+        }
 
-              && validTaskAssignment(
-                request.resource.data
-              )
+        allow read: if isHouseMember(houseId);
 
-              && validPendingTask(
-                request.resource.data
-              )
+        // Görev oluşturma
+        allow create: if isHouseMember(houseId)
 
-              && validAssignmentUpdate()
+          && validTaskFields(
+            request.resource.data
+          )
 
-              && request.resource.data.updatedAt
-                == request.time
+          && validTaskAssignment(
+            request.resource.data
+          )
 
-              && request.resource.data
-                .diff(resource.data)
-                .affectedKeys()
-                .hasOnly([
-                  'title',
-                  'description',
-                  'weight',
-                  'dueDate',
-                  'assignedTo',
-                  'assignedAt',
-                  'updatedAt'
-                ]);
+          && validPendingTask(
+            request.resource.data
+          )
 
+          && request.resource.data.createdBy
+            == request.auth.uid
 
-            // =====================================
-            // GÖREVİ TAMAMLAMA
-            // =====================================
+          && request.resource.data.createdAt
+            == request.time
 
-            // Yalnızca görevin atandığı kullanıcı
-            // görevi tamamlayabilir.
+          && request.resource.data.updatedAt
+            == request.time
 
-            allow update: if isHouseMember(houseId)
+          && (
+            request.resource.data.assignedTo == null
 
-              && resource.data.status == 'pending'
+            || request.resource.data.assignedAt
+              == request.time
+          );
 
-              && resource.data.assignedTo
-                == request.auth.uid
+        // Görev düzenleme ve atama
+        allow update: if canManageTask()
 
-              && validTaskFields(
-                request.resource.data
-              )
+          && resource.data.status == 'pending'
 
-              && validTaskAssignment(
-                request.resource.data
-              )
+          && validTaskFields(
+            request.resource.data
+          )
 
-              && validCompletedTask(
-                request.resource.data
-              )
+          && validTaskAssignment(
+            request.resource.data
+          )
 
-              && request.resource.data.completedBy
-                == request.auth.uid
+          && validPendingTask(
+            request.resource.data
+          )
 
-              && request.resource.data.updatedAt
-                == request.time
+          && validAssignmentUpdate()
 
-              && request.resource.data
-                .diff(resource.data)
-                .affectedKeys()
-                .hasOnly([
-                  'status',
-                  'completedAt',
-                  'completedBy',
-                  'updatedAt'
-                ]);
+          && request.resource.data.updatedAt
+            == request.time
 
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'title',
+              'description',
+              'weight',
+              'dueDate',
+              'assignedTo',
+              'assignedAt',
+              'updatedAt'
+            ]);
 
-            // =====================================
-            // BEKLEYEN GÖREVİ SİLME
-            // =====================================
+        // Görev tamamlama
+        allow update: if isHouseMember(houseId)
 
-            // Tamamlanan görevler geçmiş iş yükü ve
-            // adalet skoru hesaplamaları için korunur.
+          && resource.data.status == 'pending'
 
-            allow delete: if canManageTask()
+          && resource.data.assignedTo
+            == request.auth.uid
 
-              && resource.data.status == 'pending';
+          && validTaskFields(
+            request.resource.data
+          )
 
-          }
+          && validTaskAssignment(
+            request.resource.data
+          )
+
+          && validCompletedTask(
+            request.resource.data
+          )
+
+          && request.resource.data.completedBy
+            == request.auth.uid
+
+          && request.resource.data.updatedAt
+            == request.time
+
+          && request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'completedAt',
+              'completedBy',
+              'updatedAt'
+            ]);
+
+        // Tamamlanmamış görevleri silme
+        allow delete: if canManageTask()
+          && resource.data.status == 'pending';
+      }
     }
   }
 }

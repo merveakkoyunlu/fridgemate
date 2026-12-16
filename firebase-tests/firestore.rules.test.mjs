@@ -314,18 +314,52 @@ test('Normal profil guncellemesi calismaya devam eder', async () => {
 
   const db = userDb(OWNER);
 
-  await assertSucceeds(
-    updateDoc(doc(db, 'users', OWNER), {
-      firstName: 'Yeni Ad',
-    }),
+  const userRef = doc(db, 'users', OWNER);
+
+  const memberRef = doc(
+    db,
+    'houses',
+    HOUSE_ID,
+    'members',
+    OWNER,
   );
 
-  const profile = await getDoc(
-    doc(db, 'users', OWNER),
-  );
+  const currentProfile = await getDoc(userRef);
+
+  const lastName = currentProfile.data().lastName;
+
+  const newFirstName = 'Yeni Ad';
+
+  const newDisplayName =
+    newFirstName + ' ' + lastName.trim();
+
+  const batch = writeBatch(db);
+
+  batch.update(userRef, {
+    firstName: newFirstName,
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.update(memberRef, {
+    displayName: newDisplayName,
+  });
+
+  await assertSucceeds(batch.commit());
+
+  const profile = await getDoc(userRef);
+  const member = await getDoc(memberRef);
 
   assert.equal(profile.data().houseId, HOUSE_ID);
-  assert.equal(profile.data().firstName, 'Yeni Ad');
+
+  assert.equal(
+    profile.data().firstName,
+    newFirstName,
+  );
+
+  assert.equal(
+    member.data().displayName,
+    newDisplayName,
+  );
 });
 
 // ==================================================
