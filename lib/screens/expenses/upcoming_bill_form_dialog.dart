@@ -42,6 +42,7 @@ class UpcomingBillFormDialog extends StatefulWidget {
   final List<HouseMemberModel> members;
   final String currentUserId;
   final UpcomingBillModel? bill;
+  final bool isRecurringTemplate;
   final Future<void> Function(UpcomingBillFormData) onSave;
 
   const UpcomingBillFormDialog({
@@ -50,6 +51,7 @@ class UpcomingBillFormDialog extends StatefulWidget {
     required this.currentUserId,
     required this.onSave,
     this.bill,
+    this.isRecurringTemplate = false,
   });
 
   @override
@@ -125,7 +127,7 @@ class _UpcomingBillFormDialogState extends State<UpcomingBillFormDialog> {
   }
 
   Future<void> _chooseDate() async {
-    if (_saving) return;
+    if (_saving || widget.isRecurringTemplate) return;
 
     final date = await showDatePicker(
       context: context,
@@ -220,6 +222,14 @@ class _UpcomingBillFormDialogState extends State<UpcomingBillFormDialog> {
     }
   }
 
+  String get _dialogTitle {
+    if (widget.isRecurringTemplate) {
+      return widget.bill == null ? 'Şablon Ekle' : 'Şablonu Düzenle';
+    }
+
+    return widget.bill == null ? 'Fatura Ekle' : 'Faturayı Düzenle';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -233,7 +243,7 @@ class _UpcomingBillFormDialogState extends State<UpcomingBillFormDialog> {
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
-        title: Text(widget.bill == null ? 'Fatura Ekle' : 'Faturayı Düzenle'),
+        title: Text(_dialogTitle),
         content: SizedBox(
           width: 360,
           child: SingleChildScrollView(
@@ -279,24 +289,28 @@ class _UpcomingBillFormDialogState extends State<UpcomingBillFormDialog> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Fatura tutarı',
+                  decoration: InputDecoration(
+                    labelText: widget.isRecurringTemplate
+                        ? 'Aylık fatura tutarı'
+                        : 'Fatura tutarı',
                     suffixText: 'TL',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 18),
-                Text('Son ödeme tarihi', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _saving ? null : _chooseDate,
-                    icon: const Icon(Icons.calendar_today),
-                    label: Text(formatUpcomingBillDate(_dueDate)),
+                if (!widget.isRecurringTemplate) ...[
+                  Text('Son ödeme tarihi', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _saving ? null : _chooseDate,
+                      icon: const Icon(Icons.calendar_today),
+                      label: Text(formatUpcomingBillDate(_dueDate)),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 18),
+                  const SizedBox(height: 18),
+                ],
                 Text(
                   'Faturayı paylaşacak üyeler',
                   style: theme.textTheme.titleSmall,
@@ -342,8 +356,12 @@ class _UpcomingBillFormDialogState extends State<UpcomingBillFormDialog> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Bu fatura ödendi olarak işaretlenene kadar '
-                  'harcama ve borç hesaplarına dahil edilmez.',
+                  widget.isRecurringTemplate
+                      ? 'Bu şablon aylık bekleyen fatura '
+                            'oluşturmak için kullanılır. '
+                            'Doğrudan harcama kaydı oluşturmaz.'
+                      : 'Bu fatura ödendi olarak işaretlenene kadar '
+                            'harcama ve borç hesaplarına dahil edilmez.',
                   style: theme.textTheme.bodySmall,
                 ),
                 if (_error != null) ...[

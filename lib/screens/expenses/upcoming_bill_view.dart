@@ -6,6 +6,7 @@ import '../../services/upcoming_bill_service.dart';
 
 import 'expense_list_view.dart';
 import 'upcoming_bill_form_dialog.dart';
+import 'recurring_bill_screen.dart';
 
 class UpcomingBillView extends StatefulWidget {
   final String houseId;
@@ -307,16 +308,47 @@ class _UpcomingBillViewState extends State<UpcomingBillView> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        return UpcomingBillListView(
-          bills: snapshot.data!,
-          currentUserId: widget.currentUserId,
-          isOwner: _isOwner,
-          now: DateTime.now(),
-          busy: _busy,
-          onAdd: () => _openForm(),
-          onEdit: (bill) => _openForm(bill: bill),
-          onDelete: _deleteBill,
-          onPay: _markAsPaid,
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) {
+                                return RecurringBillScreen(
+                                  houseId: widget.houseId,
+                                  currentUserId: widget.currentUserId,
+                                  members: widget.members,
+                                );
+                              },
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.repeat),
+                  label: const Text('Tekrarlanan Faturalar'),
+                ),
+              ),
+            ),
+            Expanded(
+              child: UpcomingBillListView(
+                bills: snapshot.data!,
+                currentUserId: widget.currentUserId,
+                isOwner: _isOwner,
+                now: DateTime.now(),
+                busy: _busy,
+                onAdd: () => _openForm(),
+                onEdit: (bill) => _openForm(bill: bill),
+                onDelete: _deleteBill,
+                onPay: _markAsPaid,
+              ),
+            ),
+          ],
         );
       },
     );
