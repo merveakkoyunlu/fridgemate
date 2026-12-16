@@ -14,6 +14,7 @@ import 'expense_list_view.dart';
 import 'expense_form_dialog.dart';
 import 'settlement_debt_view.dart';
 import 'expense_analysis_view.dart';
+import 'upcoming_bill_view.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -165,6 +166,7 @@ class _ExpenseHouseView extends StatefulWidget {
 
 class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
   int _selectedTab = 0;
+  bool _showUpcomingBills = false;
 
   late final ExpenseService _expenseService;
 
@@ -432,21 +434,56 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
                   child: IndexedStack(
                     index: _selectedTab,
                     children: [
-                      ExpenseListView(
-                        expenses: expenses,
-                        members: members,
-                        currentUserId: widget.userId,
-                        onAdd: (category) {
-                          if (!_deleting) {
-                            _addExpense(members, category);
-                          }
-                        },
-                        onEdit: (expense) {
-                          if (!_deleting) {
-                            _editExpense(members, expense);
-                          }
-                        },
-                        onDelete: _deleteExpense,
+                      Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  setState(() {
+                                    _showUpcomingBills = !_showUpcomingBills;
+                                  });
+                                },
+                                icon: Icon(
+                                  _showUpcomingBills
+                                      ? Icons.arrow_back
+                                      : Icons.receipt_long,
+                                ),
+                                label: Text(
+                                  _showUpcomingBills
+                                      ? 'Harcamalara Dön'
+                                      : 'Yaklaşan Faturalar',
+                                ),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: _showUpcomingBills
+                                ? UpcomingBillView(
+                                    houseId: widget.houseId,
+                                    currentUserId: widget.userId,
+                                    members: members,
+                                  )
+                                : ExpenseListView(
+                                    expenses: expenses,
+                                    members: members,
+                                    currentUserId: widget.userId,
+                                    onAdd: (category) {
+                                      if (!_deleting) {
+                                        _addExpense(members, category);
+                                      }
+                                    },
+                                    onEdit: (expense) {
+                                      if (!_deleting) {
+                                        _editExpense(members, expense);
+                                      }
+                                    },
+                                    onDelete: _deleteExpense,
+                                  ),
+                          ),
+                        ],
                       ),
                       SettlementDebtView(
                         houseId: widget.houseId,

@@ -351,6 +351,8 @@ class UpcomingBillService {
     required String houseId,
     required String billId,
     required DateTime paymentDate,
+    required DateTime expectedUpdatedAt,
+    required int expectedAmountKurus,
   }) async {
     final validHouseId = _validateId(houseId);
     final validBillId = _validateId(billId);
@@ -402,6 +404,13 @@ class UpcomingBillService {
         billDocument,
         houseId: validHouseId,
       );
+      if (!bill.updatedAt.isAtSameMomentAs(expectedUpdatedAt) ||
+          bill.amountKurus != expectedAmountKurus) {
+        throw const UpcomingBillServiceException(
+          'Fatura bilgileri değişti. Güncel faturayı kontrol '
+          'ederek ödeme işlemini yeniden başlatın.',
+        );
+      }
 
       await _validateParticipants(
         transaction,

@@ -270,6 +270,8 @@ class _UpcomingBillViewState extends State<UpcomingBillView> {
         houseId: houseId,
         billId: bill.id,
         paymentDate: paymentDate,
+        expectedUpdatedAt: bill.updatedAt,
+        expectedAmountKurus: bill.amountKurus,
       );
 
       _showMessage('Fatura ödendi olarak kaydedildi ve giderlere eklendi.');
