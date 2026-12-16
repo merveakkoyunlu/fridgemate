@@ -7,6 +7,10 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../widgets/profile_photo_menu.dart';
 
+import 'dart:async';
+
+import '../../services/profile_photo_service.dart';
+
 import 'change_password_screen.dart';
 import '../../models/user_model.dart';
 import '../../services/user_service.dart';
@@ -26,8 +30,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   final ImagePicker _imagePicker = ImagePicker();
 
+  ProfilePhotoService? _photoService;
+  StreamSubscription<Uint8List?>? _photoSubscription;
+
+  bool _isLoadingPhoto = false;
+  String? _photoUserId;
+
   Uint8List? _profilePhoto;
   bool _isPickingPhoto = false;
+
+  // Kayıtlı profil fotoğrafını dinler.
+  void _watchProfilePhoto(String userId) {
+    _photoSubscription?.cancel();
+
+    _photoUserId = userId;
+    _profilePhoto = null;
+    _isLoadingPhoto = true;
+
+    _photoService = ProfilePhotoService();
+
+    _photoSubscription = _photoService!
+        .watchProfilePhoto(userId)
+        .listen(
+          (photo) {
+            if (!mounted || _photoUserId != userId) return;
+
+            setState(() {
+              _profilePhoto = photo;
+              _isLoadingPhoto = false;
+            });
+          },
+          onError: (Object error) {
+            if (!mounted || _photoUserId != userId) return;
+
+            debugPrint('Profil fotoğrafı yükleme hatası: $error');
+
+            setState(() {
+              _isLoadingPhoto = false;
+            });
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Profil fotoğrafı yüklenemedi.'),
+                action: SnackBarAction(
+                  label: 'Tekrar Dene',
+                  onPressed: () {
+                    if (!mounted ||
+                        _isLoadingPhoto ||
+                        _isPickingPhoto ||
+                        _photoUserId != userId ||
+                        FirebaseAuth.instance.currentUser?.uid != userId) {
+                      return;
+                    }
+
+                    setState(() {
+                      _watchProfilePhoto(userId);
+                    });
+                  },
+                ),
+              ),
+            );
+          },
+        );
+  }
 
   // Profil fotoğrafını tam ekran görüntüler.
   Future<void> _showProfilePhoto() async {
@@ -88,9 +153,102 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // Kullanıcı onayıyla profil fotoğrafını kaldırır.
+  Future<void> _removeProfilePhoto() async {
+    if (_isPickingPhoto || _isLoadingPhoto) return;
+
+    final service = _photoService;
+    final userId = _photoUserId;
+
+    if (service == null || userId == null || _profilePhoto == null) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          icon: Icon(
+            Icons.delete_outline_rounded,
+            color: Theme.of(dialogContext).colorScheme.error,
+            size: 36,
+          ),
+          title: const Text(
+            'Profil Fotoğrafını Kaldır',
+            textAlign: TextAlign.center,
+          ),
+          content: const Text(
+            'Profil fotoğrafınızı kaldırmak istediğinize emin misiniz?',
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Kaldır'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    if (_photoUserId != userId ||
+        FirebaseAuth.instance.currentUser?.uid != userId) {
+      return;
+    }
+
+    setState(() {
+      _isPickingPhoto = true;
+    });
+
+    try {
+      await service.deleteProfilePhoto();
+
+      if (!mounted || _photoUserId != userId) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil fotoğrafı başarıyla kaldırıldı.')),
+      );
+    } catch (e) {
+      debugPrint('Profil fotoğrafı silme hatası: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Profil fotoğrafı kaldırılamadı. Lütfen tekrar deneyin.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPickingPhoto = false;
+        });
+      }
+    }
+  }
+
   // Profil fotoğrafı seçeneklerini açar.
   Future<void> _openPhotoMenu() async {
-    if (_isPickingPhoto) return;
+    if (_isPickingPhoto || _isLoadingPhoto) return;
 
     final action = await ProfilePhotoMenu.show(
       context,
@@ -109,16 +267,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
         break;
 
       case ProfilePhotoAction.remove:
-        setState(() {
-          _profilePhoto = null;
-        });
+        await _removeProfilePhoto();
         break;
     }
   }
 
-  // Kamera veya galeriden fotoğraf seçer.
+  // Fotoğrafı seçer, sıkıştırır ve Firestore'a kaydeder.
   Future<void> _pickProfilePhoto(ImageSource source) async {
-    if (_isPickingPhoto) return;
+    if (_isPickingPhoto || _isLoadingPhoto) return;
+
+    final service = _photoService;
+    final userId = _photoUserId;
+
+    if (service == null || userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kullanıcı bilgileri yüklenemedi.')),
+      );
+      return;
+    }
 
     setState(() {
       _isPickingPhoto = true;
@@ -138,17 +304,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (!mounted) return;
 
-      setState(() {
-        _profilePhoto = bytes;
-      });
-    } catch (e) {
-      debugPrint('Profil fotoğrafı seçme hatası: $e');
+      if (FirebaseAuth.instance.currentUser?.uid != userId ||
+          _photoUserId != userId) {
+        throw StateError('Kullanıcı oturumu değişti.');
+      }
+
+      await service.saveProfilePhoto(bytes);
+
+      if (!mounted || _photoUserId != userId) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profil fotoğrafı başarıyla güncellendi.'),
+        ),
+      );
+    } on FormatException catch (e) {
+      debugPrint('Fotoğraf biçimi hatası: $e');
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Fotoğraf seçilemedi. Lütfen tekrar deneyin.'),
+          content: Text('Geçersiz fotoğraf. Lütfen başka bir fotoğraf seçin.'),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Profil fotoğrafı kaydetme hatası: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Profil fotoğrafı kaydedilemedi. Lütfen tekrar deneyin.',
+          ),
         ),
       );
     } finally {
@@ -166,19 +355,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadProfile();
   }
 
-  // Oturum açmış kullanıcının profilini getirir.
+  @override
+  void dispose() {
+    _photoSubscription?.cancel();
+    super.dispose();
+  }
+
+  // Kullanıcı bilgilerini ve profil fotoğrafını yükler.
   void _loadProfile() {
     _profileStream = null;
 
     try {
       final user = FirebaseAuth.instance.currentUser;
 
-      if (user == null) return;
+      if (user == null) {
+        _photoSubscription?.cancel();
+        _photoSubscription = null;
+        _photoUserId = null;
+        _profilePhoto = null;
+        _isLoadingPhoto = false;
+        return;
+      }
 
       _userService = UserService();
 
       _profileStream = _userService!.watchUserDetails(user.uid);
+
+      _watchProfilePhoto(user.uid);
     } catch (e) {
+      _isLoadingPhoto = false;
       debugPrint('Profil yükleme hatası: $e');
     }
   }
@@ -313,14 +518,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Stack(
           children: [
             GestureDetector(
-              onTap: _isPickingPhoto ? null : _showProfilePhoto,
+              onTap: _isPickingPhoto || _isLoadingPhoto
+                  ? null
+                  : _showProfilePhoto,
               child: CircleAvatar(
                 radius: 48,
                 backgroundColor: AppColors.lightLavender,
                 backgroundImage: _profilePhoto != null
                     ? MemoryImage(_profilePhoto!)
                     : null,
-                child: _isPickingPhoto
+                child: _isPickingPhoto || _isLoadingPhoto
                     ? const CircularProgressIndicator(color: AppColors.primary)
                     : _profilePhoto == null
                     ? Text(
@@ -342,7 +549,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 message: 'Profil fotoğrafını değiştir',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _isPickingPhoto ? null : _openPhotoMenu,
+                  onTap: _isPickingPhoto || _isLoadingPhoto
+                      ? null
+                      : _openPhotoMenu,
                   child: SizedBox(
                     width: 48,
                     height: 48,

@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'package:firebase_core/firebase_core.dart';
+
+import '../../services/profile_photo_service.dart';
+import '../../widgets/profile_avatar.dart';
+
 import '../../models/house_model.dart';
 import '../../models/house_member_model.dart';
 import '../../services/house_service.dart';
@@ -30,6 +35,59 @@ class HouseDetailsView extends StatefulWidget {
 
 class _HouseDetailsViewState extends State<HouseDetailsView> {
   bool _isRenaming = false;
+
+  ProfilePhotoService? _photoService;
+
+  final Map<String, Stream<Uint8List?>> _photoStreams = {};
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (Firebase.apps.isNotEmpty) {
+      _photoService = ProfilePhotoService();
+      _syncPhotoStreams();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant HouseDetailsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.currentUserId != widget.currentUserId) {
+      _photoStreams.clear();
+    }
+
+    _syncPhotoStreams();
+  }
+
+  // Güncel ev üyelerinin fotoğraf akışlarını hazırlar.
+  void _syncPhotoStreams() {
+    final service = _photoService;
+
+    if (service == null) return;
+
+    final memberIds = widget.members
+        .map((member) => member.userId)
+        .where((id) => id.trim().isNotEmpty)
+        .toSet();
+
+    _photoStreams.removeWhere((userId, stream) => !memberIds.contains(userId));
+
+    for (final userId in memberIds) {
+      _photoStreams.putIfAbsent(
+        userId,
+        () =>
+            service.watchProfilePhoto(userId, requireServerConfirmation: true),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _photoStreams.clear();
+    super.dispose();
+  }
 
   static const List<String> _dayLabels = [
     'Pt',
@@ -415,16 +473,15 @@ class _HouseDetailsViewState extends State<HouseDetailsView> {
         crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
-          CircleAvatar(
+          ProfileAvatar(
+            key: ValueKey('${widget.currentUserId}_${member.userId}'),
+            photoStream: _photoStreams[member.userId],
             radius: 23,
             backgroundColor: colors.primaryContainer,
-
-            child: Icon(
-              member.isOwner
-                  ? Icons.admin_panel_settings_outlined
-                  : Icons.person_outline,
-              color: colors.primary,
-            ),
+            iconColor: colors.primary,
+            fallbackIcon: member.isOwner
+                ? Icons.admin_panel_settings_outlined
+                : Icons.person_outline,
           ),
 
           const SizedBox(width: 12),

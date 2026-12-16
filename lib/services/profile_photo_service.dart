@@ -40,22 +40,33 @@ class ProfilePhotoService {
   }
 
   // Profil fotoğrafını gerçek zamanlı dinler.
-  Stream<Uint8List?> watchProfilePhoto(String userId) {
-    return _photoReference(userId).snapshots().map((snapshot) {
-      if (!snapshot.exists) {
-        return null;
-      }
+  Stream<Uint8List?> watchProfilePhoto(
+    String userId, {
+    bool requireServerConfirmation = false,
+  }) {
+    return _photoReference(userId)
+        .snapshots(includeMetadataChanges: requireServerConfirmation)
+        .map<Uint8List?>((snapshot) {
+          if (requireServerConfirmation &&
+              (snapshot.metadata.isFromCache ||
+                  snapshot.metadata.hasPendingWrites)) {
+            return null;
+          }
 
-      final photo = snapshot.data()?['photo'];
+          if (!snapshot.exists) {
+            return null;
+          }
 
-      if (photo is! Blob ||
-          photo.bytes.isEmpty ||
-          photo.bytes.lengthInBytes > ProfilePhotoProcessor.maxFileSize) {
-        throw const FormatException('Geçersiz profil fotoğrafı verisi.');
-      }
+          final photo = snapshot.data()?['photo'];
 
-      return photo.bytes;
-    });
+          if (photo is! Blob ||
+              photo.bytes.isEmpty ||
+              photo.bytes.lengthInBytes > ProfilePhotoProcessor.maxFileSize) {
+            throw const FormatException('Geçersiz profil fotoğrafı verisi.');
+          }
+
+          return photo.bytes;
+        });
   }
 
   // Fotoğrafı sıkıştırır ve kaydeder.
