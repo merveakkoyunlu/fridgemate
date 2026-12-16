@@ -13,6 +13,7 @@ import '../../widgets/module_placeholder.dart';
 import 'expense_list_view.dart';
 import 'expense_form_dialog.dart';
 import 'settlement_debt_view.dart';
+import 'expense_analysis_view.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -164,6 +165,7 @@ class _ExpenseHouseView extends StatefulWidget {
 
 class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
   int _selectedTab = 0;
+
   late final ExpenseService _expenseService;
 
   late Stream<List<HouseMemberModel>> _membersStream;
@@ -216,6 +218,7 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
           content: Text('Eski ev üyelerine ait giderler şu anda düzenlenemez.'),
         ),
       );
+
       return;
     }
 
@@ -345,6 +348,24 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
     });
   }
 
+  // Gider yönetimi sekmelerini oluşturur.
+  Widget _buildTab({required String label, required int index}) {
+    return Expanded(
+      child: ChoiceChip(
+        label: Center(
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+        ),
+        selected: _selectedTab == index,
+        showCheckmark: false,
+        onSelected: (_) {
+          setState(() {
+            _selectedTab = index;
+          });
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<HouseMemberModel>>(
@@ -391,42 +412,19 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
               return const Center(child: CircularProgressIndicator());
             }
 
+            final expenses = expensesSnapshot.data!;
+
             return Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Center(child: Text('Harcamalar')),
-                          avatar: const Icon(
-                            Icons.account_balance_wallet_outlined,
-                            size: 18,
-                          ),
-                          selected: _selectedTab == 0,
-                          showCheckmark: false,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedTab = 0;
-                            });
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Center(child: Text('Borçlar')),
-                          avatar: const Icon(Icons.swap_horiz, size: 18),
-                          selected: _selectedTab == 1,
-                          showCheckmark: false,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedTab = 1;
-                            });
-                          },
-                        ),
-                      ),
+                      _buildTab(label: 'Harcamalar', index: 0),
+                      const SizedBox(width: 8),
+                      _buildTab(label: 'Borçlar', index: 1),
+                      const SizedBox(width: 8),
+                      _buildTab(label: 'Analiz', index: 2),
                     ],
                   ),
                 ),
@@ -435,7 +433,7 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
                     index: _selectedTab,
                     children: [
                       ExpenseListView(
-                        expenses: expensesSnapshot.data!,
+                        expenses: expenses,
                         members: members,
                         currentUserId: widget.userId,
                         onAdd: (category) {
@@ -453,7 +451,13 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
                       SettlementDebtView(
                         houseId: widget.houseId,
                         currentUserId: widget.userId,
-                        expenses: expensesSnapshot.data!,
+                        expenses: expenses,
+                        members: members,
+                      ),
+                      ExpenseAnalysisView(
+                        houseId: widget.houseId,
+                        currentUserId: widget.userId,
+                        expenses: expenses,
                         members: members,
                       ),
                     ],
