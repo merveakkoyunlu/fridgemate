@@ -1,13 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+enum ExpenseCategory { rent, bill, groceries, household, other }
+
+enum BillType { electricity, water, naturalGas, internet, maintenance, other }
+
 class ExpenseModel {
   final String id;
   final String houseId;
   final String title;
+  final ExpenseCategory category;
+  final BillType? billType;
   final int amountKurus;
   final String paidBy;
   final List<String> participantIds;
-  final DateTime dueDate;
+  final DateTime expenseDate;
+  final DateTime? dueDate;
   final String createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -16,14 +23,19 @@ class ExpenseModel {
   static const int maxAmountKurus = 100000000;
   static const int maxParticipants = 8;
 
+  static const Object _unset = Object();
+
   ExpenseModel({
     required String id,
     required String houseId,
     required String title,
+    required this.category,
+    this.billType,
     required int amountKurus,
     required String paidBy,
     required List<String> participantIds,
-    required this.dueDate,
+    required this.expenseDate,
+    this.dueDate,
     required String createdBy,
     required this.createdAt,
     required this.updatedAt,
@@ -41,12 +53,25 @@ class ExpenseModel {
         'Güncelleme tarihi oluşturulma tarihinden önce olamaz.',
       );
     }
+
+    if (category == ExpenseCategory.bill && billType == null) {
+      throw const FormatException(
+        'Fatura giderleri için fatura türü seçilmelidir.',
+      );
+    }
+
+    if (category != ExpenseCategory.bill && billType != null) {
+      throw const FormatException(
+        'Fatura türü yalnızca fatura kategorisinde kullanılabilir.',
+      );
+    }
   }
 
-  // Gider tutarının TL karşılığı.
   double get amountTl => amountKurus / 100;
 
   int get participantCount => participantIds.length;
+
+  bool get isBill => category == ExpenseCategory.bill;
 
   bool isParticipant(String userId) {
     return participantIds.contains(userId);
@@ -54,6 +79,42 @@ class ExpenseModel {
 
   bool isPaidBy(String userId) {
     return paidBy == userId;
+  }
+
+  // Gider kategorisinin Türkçe karşılığı.
+  String get categoryLabel {
+    switch (category) {
+      case ExpenseCategory.rent:
+        return 'Kira';
+      case ExpenseCategory.bill:
+        return 'Fatura';
+      case ExpenseCategory.groceries:
+        return 'Market';
+      case ExpenseCategory.household:
+        return 'Ev ihtiyaçları';
+      case ExpenseCategory.other:
+        return 'Diğer';
+    }
+  }
+
+  // Fatura türünün Türkçe karşılığı.
+  String? get billTypeLabel {
+    switch (billType) {
+      case BillType.electricity:
+        return 'Elektrik';
+      case BillType.water:
+        return 'Su';
+      case BillType.naturalGas:
+        return 'Doğalgaz';
+      case BillType.internet:
+        return 'İnternet';
+      case BillType.maintenance:
+        return 'Aidat';
+      case BillType.other:
+        return 'Diğer';
+      case null:
+        return null;
+    }
   }
 
   // Firestore verisini gider modeline dönüştürür.
@@ -66,17 +127,21 @@ class ExpenseModel {
       id: id,
       houseId: houseId,
       title: _validateTitle(map['title']),
+      category: _parseCategory(map['category']),
+      billType: _parseBillType(map['billType']),
       amountKurus: _validateAmount(map['amountKurus']),
       paidBy: _validateId(map['paidBy'], 'paidBy'),
       participantIds: _validateParticipants(map['participantIds']),
-      dueDate: _parseDateTime(map['dueDate'], 'dueDate'),
+      expenseDate: _parseDateTime(map['expenseDate'], 'expenseDate'),
+      dueDate: map['dueDate'] == null
+          ? null
+          : _parseDateTime(map['dueDate'], 'dueDate'),
       createdBy: _validateId(map['createdBy'], 'createdBy'),
       createdAt: _parseDateTime(map['createdAt'], 'createdAt'),
       updatedAt: _parseDateTime(map['updatedAt'], 'updatedAt'),
     );
   }
 
-  // Firestore belgesinden gider modeli oluşturur.
   factory ExpenseModel.fromDocument(
     DocumentSnapshot<Map<String, dynamic>> document, {
     required String houseId,
@@ -100,44 +165,58 @@ class ExpenseModel {
     return ExpenseModel.fromMap(data, id: documentId, houseId: houseId);
   }
 
-  // Firestore'a kaydedilecek alanları hazırlar.
+  // Firestore'a kaydedilecek gider alanlarını hazırlar.
   Map<String, dynamic> toMap() {
     return {
       'title': title,
+      'category': category.name,
+      'billType': billType?.name,
       'amountKurus': amountKurus,
       'paidBy': paidBy,
       'participantIds': List<String>.from(participantIds),
-      'dueDate': Timestamp.fromDate(dueDate),
+      'expenseDate': Timestamp.fromDate(expenseDate),
+      'dueDate': dueDate == null ? null : Timestamp.fromDate(dueDate!),
       'createdBy': createdBy,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
   }
 
-  // Kimlik ve oluşturulma bilgileri korunarak kopya oluşturur.
+  // Kimlik ve oluşturulma bilgilerini koruyarak günceller.
   ExpenseModel copyWith({
     String? title,
+    ExpenseCategory? category,
+    BillType? billType,
     int? amountKurus,
     String? paidBy,
     List<String>? participantIds,
-    DateTime? dueDate,
+    DateTime? expenseDate,
+    Object? dueDate = _unset,
     DateTime? updatedAt,
   }) {
+    final nextCategory = category ?? this.category;
+
+    final nextBillType =
+        billType ??
+        (nextCategory == ExpenseCategory.bill ? this.billType : null);
+
     return ExpenseModel(
       id: id,
       houseId: houseId,
       title: title ?? this.title,
+      category: nextCategory,
+      billType: nextBillType,
       amountKurus: amountKurus ?? this.amountKurus,
       paidBy: paidBy ?? this.paidBy,
       participantIds: participantIds ?? this.participantIds,
-      dueDate: dueDate ?? this.dueDate,
+      expenseDate: expenseDate ?? this.expenseDate,
+      dueDate: identical(dueDate, _unset) ? this.dueDate : dueDate as DateTime?,
       createdBy: createdBy,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
-  // Belge ve kullanıcı kimliklerini doğrular.
   static String _validateId(Object? value, String fieldName) {
     if (value is! String ||
         value.trim().isEmpty ||
@@ -173,7 +252,6 @@ class ExpenseModel {
     return value;
   }
 
-  // Katılımcıların geçerli ve benzersiz olmasını sağlar.
   static List<String> _validateParticipants(Object? value) {
     if (value is! List || value.isEmpty || value.length > maxParticipants) {
       throw const FormatException(
@@ -196,6 +274,30 @@ class ExpenseModel {
     participants.sort();
 
     return participants;
+  }
+
+  static ExpenseCategory _parseCategory(Object? value) {
+    for (final category in ExpenseCategory.values) {
+      if (category.name == value) {
+        return category;
+      }
+    }
+
+    throw const FormatException('Geçersiz gider kategorisi.');
+  }
+
+  static BillType? _parseBillType(Object? value) {
+    if (value == null) {
+      return null;
+    }
+
+    for (final billType in BillType.values) {
+      if (billType.name == value) {
+        return billType;
+      }
+    }
+
+    throw const FormatException('Geçersiz fatura türü.');
   }
 
   static DateTime _parseDateTime(Object? value, String fieldName) {
