@@ -12,7 +12,7 @@ import '../../widgets/module_placeholder.dart';
 
 import 'expense_list_view.dart';
 import 'expense_form_dialog.dart';
-import 'debt_summary_view.dart';
+import 'settlement_debt_view.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -450,7 +450,7 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
                         },
                         onDelete: _deleteExpense,
                       ),
-                      DebtSummaryView(
+                      SettlementDebtView(
                         houseId: widget.houseId,
                         currentUserId: widget.userId,
                         expenses: expensesSnapshot.data!,

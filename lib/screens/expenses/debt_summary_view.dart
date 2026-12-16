@@ -12,12 +12,19 @@ class DebtSummaryView extends StatelessWidget {
   final List<ExpenseModel> expenses;
   final List<HouseMemberModel> members;
 
+  final Widget? paymentRequests;
+  final ValueChanged<DebtTransfer>? onReportPayment;
+  final bool Function(DebtTransfer)? canReportPayment;
+
   const DebtSummaryView({
     super.key,
     required this.houseId,
     required this.currentUserId,
     required this.expenses,
     required this.members,
+    this.paymentRequests,
+    this.onReportPayment,
+    this.canReportPayment,
   });
 
   String _memberName(String userId) {
@@ -411,6 +418,23 @@ class DebtSummaryView extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
             ],
+            if (transfer.fromUserId == currentUserId &&
+                onReportPayment != null &&
+                members.any(
+                  (member) => member.userId == transfer.toUserId,
+                )) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: canReportPayment?.call(transfer) == true
+                      ? () => onReportPayment!(transfer)
+                      : null,
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Ödeme Bildir'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -518,6 +542,7 @@ class DebtSummaryView extends StatelessWidget {
       children: [
         _buildPersonalSummary(context, result),
         const SizedBox(height: 12),
+        ?paymentRequests,
         Text(
           'Bakiyeler tüm harcama geçmişi üzerinden hesaplanır.',
           style: theme.textTheme.bodySmall,
