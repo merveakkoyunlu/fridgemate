@@ -12,6 +12,7 @@ import '../../widgets/module_placeholder.dart';
 
 import 'expense_list_view.dart';
 import 'expense_form_dialog.dart';
+import 'debt_summary_view.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -162,6 +163,7 @@ class _ExpenseHouseView extends StatefulWidget {
 }
 
 class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
+  int _selectedTab = 0;
   late final ExpenseService _expenseService;
 
   late Stream<List<HouseMemberModel>> _membersStream;
@@ -389,21 +391,75 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            return ExpenseListView(
-              expenses: expensesSnapshot.data!,
-              members: members,
-              currentUserId: widget.userId,
-              onAdd: (category) {
-                if (!_deleting) {
-                  _addExpense(members, category);
-                }
-              },
-              onEdit: (expense) {
-                if (!_deleting) {
-                  _editExpense(members, expense);
-                }
-              },
-              onDelete: _deleteExpense,
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('Harcamalar')),
+                          avatar: const Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 18,
+                          ),
+                          selected: _selectedTab == 0,
+                          showCheckmark: false,
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedTab = 0;
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('Borçlar')),
+                          avatar: const Icon(Icons.swap_horiz, size: 18),
+                          selected: _selectedTab == 1,
+                          showCheckmark: false,
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedTab = 1;
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: IndexedStack(
+                    index: _selectedTab,
+                    children: [
+                      ExpenseListView(
+                        expenses: expensesSnapshot.data!,
+                        members: members,
+                        currentUserId: widget.userId,
+                        onAdd: (category) {
+                          if (!_deleting) {
+                            _addExpense(members, category);
+                          }
+                        },
+                        onEdit: (expense) {
+                          if (!_deleting) {
+                            _editExpense(members, expense);
+                          }
+                        },
+                        onDelete: _deleteExpense,
+                      ),
+                      DebtSummaryView(
+                        houseId: widget.houseId,
+                        currentUserId: widget.userId,
+                        expenses: expensesSnapshot.data!,
+                        members: members,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             );
           },
         );
