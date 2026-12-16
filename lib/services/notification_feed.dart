@@ -1,19 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/app_notification.dart';
 import '../models/task_model.dart';
 import '../models/roommate_request.dart';
 import '../models/roommate_message.dart';
+import '../models/upcoming_bill_model.dart';
 
 import 'notification_service.dart';
 import 'house_service.dart';
 import 'task_service.dart';
 import 'roommate_request_service.dart';
 import 'roommate_chat_service.dart';
-
-import 'package:firebase_auth/firebase_auth.dart';
+import 'upcoming_bill_service.dart';
 
 class NotificationFeed extends ChangeNotifier {
   final String userId;
@@ -23,12 +24,15 @@ class NotificationFeed extends ChangeNotifier {
   final _taskService = TaskService();
   final _requestService = RoommateRequestService();
   final _chatService = RoommateChatService();
+  final _billService = UpcomingBillService();
 
   NotificationFeed({required this.userId});
 
   String? _houseId;
 
   List<TaskModel> _tasks = [];
+  List<UpcomingBillModel> _bills = [];
+
   List<RoommateRequest> _incomingRequests = [];
   List<RoommateRequest> _outgoingRequests = [];
 
@@ -45,18 +49,13 @@ class NotificationFeed extends ChangeNotifier {
 
   Timer? _timer;
 
-  // Aktif Firebase dinleyicileri.
   final Map<String, StreamSubscription<dynamic>> _subscriptions = {};
 
-  // İptal edilen dinleyicilerden gelen eski verileri önler.
   final Map<String, Object> _tokens = {};
 
   final Set<String> _waiting = {};
-  final Map<String, Object> _errors = {};
 
-  // =========================================
-  // 1. EKRANLARIN KULLANACAGI BILGILER
-  // =========================================
+  final Map<String, Object> _errors = {};
 
   List<AppNotification> get notifications => List.unmodifiable(_notifications);
 
@@ -75,7 +74,6 @@ class NotificationFeed extends ChangeNotifier {
         .length;
   }
 
-  // Bildirimin ilişkili olduğu tanışma isteğini getirir.
   RoommateRequest? findRequest(String requestId) {
     return _allRequests[requestId];
   }
@@ -85,10 +83,7 @@ class NotificationFeed extends ChangeNotifier {
     for (final request in _outgoingRequests) request.id: request,
   };
 
-  // =========================================
-  // 2. BILDIRIM SISTEMINI BASLATMA
-  // =========================================
-
+  // Bildirim dinleyicilerini başlatır.
   void start() {
     if (_started || _disposed) return;
 
@@ -96,14 +91,12 @@ class NotificationFeed extends ChangeNotifier {
 
     _waiting.addAll(['house', 'incoming', 'outgoing', 'readIds']);
 
-    // Kullanıcının mevcut evini dinle.
     _listen<String?>(
       'house',
       _houseService.watchCurrentHouseId,
       _onHouseChanged,
     );
 
-    // Gelen tanışma isteklerini dinle.
     _listen<List<RoommateRequest>>(
       'incoming',
       _requestService.watchIncomingRequests,
@@ -113,7 +106,6 @@ class NotificationFeed extends ChangeNotifier {
       },
     );
 
-    // Gönderilen tanışma isteklerini dinle.
     _listen<List<RoommateRequest>>(
       'outgoing',
       _requestService.watchOutgoingRequests,
@@ -123,46 +115,48 @@ class NotificationFeed extends ChangeNotifier {
       },
     );
 
-    // Okunmuş bildirimlerin kimliklerini dinle.
     _listen<Set<String>>('readIds', _notificationService.watchReadIds, (ids) {
       _readIds = ids;
     });
 
-    // Görev hatırlatmalarını her dakika yeniden hesapla.
+    // Görev ve fatura hatırlatmalarını düzenli günceller.
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => _publish());
 
     _publish();
   }
 
-  // =========================================
-  // 3. EV VE GOREV DINLEME
-  // =========================================
-
+  // Ev değiştiğinde görev ve fatura dinleyicilerini yeniler.
   void _onHouseChanged(String? houseId) {
     if (_houseId == houseId) return;
 
-    // Önceki eve ait dinleyiciyi kapat.
     _stop('tasks');
+    _stop('bills');
 
     _houseId = houseId;
+
     _tasks = [];
+    _bills = [];
 
     if (houseId == null || houseId.isEmpty) {
       return;
     }
 
-    // Yeni eve ait görevleri dinle.
     _listen<List<TaskModel>>('tasks', () => _taskService.watchTasks(houseId), (
       tasks,
     ) {
       _tasks = tasks;
     });
+
+    _listen<List<UpcomingBillModel>>(
+      'bills',
+      () => _billService.watchBills(houseId),
+      (bills) {
+        _bills = bills;
+      },
+    );
   }
 
-  // =========================================
-  // 4. AKTIF SOHBETLERI DINLEME
-  // =========================================
-
+  // Aktif sohbetleri takip eder.
   void _syncChats() {
     final acceptedRequests = <String, RoommateRequest>{
       for (final request in _allRequests.values)
@@ -171,7 +165,6 @@ class NotificationFeed extends ChangeNotifier {
           request.id: request,
     };
 
-    // Artık geçerli olmayan sohbetleri dinlemeyi bırak.
     final removedIds = _activeChatIds.difference(acceptedRequests.keys.toSet());
 
     for (final requestId in removedIds) {
@@ -181,7 +174,6 @@ class NotificationFeed extends ChangeNotifier {
       _activeChatIds.remove(requestId);
     }
 
-    // Yeni kabul edilen sohbetleri dinle.
     for (final request in acceptedRequests.values) {
       if (!_activeChatIds.add(request.id)) {
         continue;
@@ -197,17 +189,16 @@ class NotificationFeed extends ChangeNotifier {
     }
   }
 
-  // =========================================
-  // 5. BILDIRIMLERI HESAPLAMA
-  // =========================================
-
+  // Bildirimleri yeniden hesaplar.
   void _publish() {
     if (_disposed) return;
+
+    final now = DateTime.now();
 
     final taskNotifications = NotificationService.buildTaskNotifications(
       tasks: _tasks,
       userId: userId,
-      referenceTime: DateTime.now(),
+      referenceTime: now,
     );
 
     final requestNotifications = NotificationService.buildRequestNotifications(
@@ -231,45 +222,46 @@ class NotificationFeed extends ChangeNotifier {
       );
     }
 
-    // Bütün bildirimleri tek listede birleştir.
+    final billNotifications = NotificationService.buildBillNotifications(
+      bills: _bills,
+      userId: userId,
+      referenceTime: now,
+    );
+
     _notifications = NotificationService.mergeNotifications(
       taskNotifications: taskNotifications,
       requestNotifications: requestNotifications,
       messageNotifications: messageNotifications,
+      billNotifications: billNotifications,
     );
 
-    // Ana sayfa ve bildirim ekranını güncelle.
     notifyListeners();
   }
 
-  // =========================================
-  // 6. BILDIRIMI OKUNDU ISARETLEME
-  // =========================================
-
-  // Okundu bilgilerinin yüklenip yüklenmediği.
   bool get readStateAvailable =>
       _started &&
       !_disposed &&
       !_waiting.contains('readIds') &&
       !_errors.containsKey('readIds');
 
-  // Oturumun değişmediğinden emin ol.
   void _ensureCurrentUser() {
     if (FirebaseAuth.instance.currentUser?.uid != userId) {
       throw StateError('Kullanıcı oturumu değişti.');
     }
   }
 
-  // Tek bir bildirimi okundu işaretle.
+  // Tek bir bildirimi okundu olarak işaretler.
   Future<void> markAsRead(String notificationId) async {
-    if (_disposed || isRead(notificationId)) return;
+    if (_disposed || isRead(notificationId)) {
+      return;
+    }
 
     _ensureCurrentUser();
 
     await _notificationService.markAsRead(notificationId);
   }
 
-  // Ekrandaki tüm okunmamış bildirimleri okundu işaretle.
+  // Bütün okunmamış bildirimleri okundu işaretler.
   Future<void> markAllAsRead() async {
     if (_disposed) return;
 
@@ -283,10 +275,7 @@ class NotificationFeed extends ChangeNotifier {
     await _notificationService.markAllAsRead(unreadIds);
   }
 
-  // =========================================
-  // 7. STREAM DINLEYICI YONETIMI
-  // =========================================
-
+  // Firebase stream dinleyicilerini yönetir.
   void _listen<T>(
     String key,
     Stream<T> Function() streamFactory,
@@ -313,7 +302,6 @@ class NotificationFeed extends ChangeNotifier {
 
           _publish();
         },
-
         onError: (Object error, StackTrace stackTrace) {
           if (_disposed || _tokens[key] != token) {
             return;
@@ -321,6 +309,10 @@ class NotificationFeed extends ChangeNotifier {
 
           _waiting.remove(key);
           _errors[key] = error;
+
+          if (key == 'bills') {
+            _bills = [];
+          }
 
           debugPrint('Bildirim dinleme hatası ($key): $error');
 
@@ -331,11 +323,15 @@ class NotificationFeed extends ChangeNotifier {
       _waiting.remove(key);
       _errors[key] = error;
 
+      if (key == 'bills') {
+        _bills = [];
+      }
+
       debugPrint('Bildirim başlatma hatası ($key): $error');
     }
   }
 
-  // Bir dinleyiciyi güvenli şekilde kapat.
+  // Artık kullanılmayan dinleyiciyi kapatır.
   void _stop(String key) {
     _tokens.remove(key);
     _waiting.remove(key);
@@ -347,10 +343,6 @@ class NotificationFeed extends ChangeNotifier {
       unawaited(subscription.cancel());
     }
   }
-
-  // =========================================
-  // 8. KAYNAKLARI TEMIZLEME
-  // =========================================
 
   @override
   void dispose() {

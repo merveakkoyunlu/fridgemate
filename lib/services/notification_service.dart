@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../algorithms/bill_reminder.dart';
 import '../models/app_notification.dart';
 import '../models/task_model.dart';
 import '../models/roommate_request.dart';
 import '../models/roommate_message.dart';
+import '../models/upcoming_bill_model.dart';
 
 class NotificationService {
   final FirebaseFirestore _firestore;
@@ -13,10 +15,6 @@ class NotificationService {
   NotificationService({FirebaseFirestore? firestore, FirebaseAuth? auth})
     : _firestore = firestore ?? FirebaseFirestore.instance,
       _auth = auth ?? FirebaseAuth.instance;
-
-  // =========================================
-  // 1. KULLANICI KONTROLU
-  // =========================================
 
   String _requireUid() {
     final user = _auth.currentUser;
@@ -28,10 +26,6 @@ class NotificationService {
     return user.uid;
   }
 
-  // =========================================
-  // 2. OKUNAN BILDIRIMLERIN KOLEKSIYONU
-  // =========================================
-
   CollectionReference<Map<String, dynamic>> _readNotifications(String uid) {
     return _firestore
         .collection('users')
@@ -39,10 +33,7 @@ class NotificationService {
         .collection('notificationReads');
   }
 
-  // =========================================
-  // 3. OKUNAN BILDIRIMLERI ANLIK DINLEME
-  // =========================================
-
+  // Okunmuş bildirimleri anlık takip eder.
   Stream<Set<String>> watchReadIds() {
     final uid = _requireUid();
 
@@ -52,10 +43,6 @@ class NotificationService {
       ),
     );
   }
-
-  // =========================================
-  // 4. BILDIRIMI OKUNDU OLARAK ISARETLEME
-  // =========================================
 
   Future<void> markAsRead(String notificationId) async {
     final uid = _requireUid();
@@ -72,7 +59,6 @@ class NotificationService {
         .set({'readAt': FieldValue.serverTimestamp()});
   }
 
-  // Birden fazla bildirimi okundu olarak işaretler.
   Future<void> markAllAsRead(Iterable<String> notificationIds) async {
     final uid = _requireUid();
 
@@ -80,14 +66,12 @@ class NotificationService {
 
     if (ids.isEmpty) return;
 
-    // Bildirim kimliklerini doğrula.
     for (final id in ids) {
       if (id.trim().isEmpty || id.contains('/') || id == '.' || id == '..') {
         throw ArgumentError('Geçersiz bildirim kimliği.');
       }
     }
 
-    // Firestore'a toplu yazım yap.
     const batchSize = 400;
 
     for (var i = 0; i < ids.length; i += batchSize) {
@@ -102,10 +86,8 @@ class NotificationService {
       await batch.commit();
     }
   }
-  // =========================================
-  // 5. GOREV BILDIRIMLERINI OLUSTURMA
-  // =========================================
 
+  // Görev bildirimlerini oluşturur.
   static List<AppNotification> buildTaskNotifications({
     required Iterable<TaskModel> tasks,
     required String userId,
@@ -114,7 +96,6 @@ class NotificationService {
     final notifications = <AppNotification>[];
 
     for (final task in tasks) {
-      // Sadece kullanıcıya atanmış bekleyen görevler.
       if (!task.isPending || task.assignedTo != userId) {
         continue;
       }
@@ -132,7 +113,6 @@ class NotificationService {
       final deadlineKey =
           '${assignmentKey}_${task.dueDate.microsecondsSinceEpoch}';
 
-      // 1. Yeni görev ataması.
       notifications.add(
         AppNotification(
           id: 'task_assigned_$assignmentKey',
@@ -144,7 +124,6 @@ class NotificationService {
         ),
       );
 
-      // 2. Görev gecikmişse.
       if (task.dueDate.isBefore(referenceTime)) {
         notifications.add(
           AppNotification(
@@ -162,7 +141,6 @@ class NotificationService {
         continue;
       }
 
-      // 3. Görev tarihine 24 saatten az kaldıysa.
       final reminderTime = task.dueDate.subtract(const Duration(hours: 24));
 
       if (!referenceTime.isBefore(reminderTime)) {
@@ -181,7 +159,6 @@ class NotificationService {
       }
     }
 
-    // En yeni bildirimler en üstte gösterilir.
     notifications.sort((first, second) {
       final comparison = second.createdAt.compareTo(first.createdAt);
 
@@ -195,10 +172,7 @@ class NotificationService {
     return List<AppNotification>.unmodifiable(notifications);
   }
 
-  // =========================================
-  // 6. TANISMA ISTEGI BILDIRIMLERI
-  // =========================================
-
+  // Tanışma isteği bildirimlerini oluşturur.
   static List<AppNotification> buildRequestNotifications({
     required Iterable<RoommateRequest> requests,
     required String userId,
@@ -208,7 +182,6 @@ class NotificationService {
     for (final request in requests) {
       final requestId = Uri.encodeComponent(request.id);
 
-      // Kullanıcıya yeni bir tanışma isteği geldiyse.
       if (request.receiverId == userId &&
           request.isPending &&
           request.createdAt != null) {
@@ -224,7 +197,6 @@ class NotificationService {
         );
       }
 
-      // Kullanıcının gönderdiği istek kabul edildiyse.
       if (request.senderId == userId &&
           request.isAccepted &&
           request.updatedAt != null) {
@@ -243,10 +215,8 @@ class NotificationService {
 
     return List<AppNotification>.unmodifiable(notifications);
   }
-  // =========================================
-  // 7. MESAJ BILDIRIMLERI
-  // =========================================
 
+  // Mesaj bildirimlerini oluşturur.
   static List<AppNotification> buildMessageNotifications({
     required RoommateRequest request,
     required Iterable<RoommateMessage> messages,
@@ -254,29 +224,23 @@ class NotificationService {
   }) {
     final notifications = <AppNotification>[];
 
-    // Sadece kabul edilmiş tanışma istekleri.
     if (!request.isAccepted) {
       return notifications;
     }
 
-    // Kullanıcı konuşmanın katılımcısı mı?
     if (request.senderId != userId && request.receiverId != userId) {
       return notifications;
     }
 
-    // Karşı tarafın kimliğini belirle.
     final otherUserId = request.senderId == userId
         ? request.receiverId
         : request.senderId;
 
-    // Karşı tarafın adını belirle.
     final otherUserName = request.senderId == userId
         ? request.receiverName
         : request.senderName;
 
     for (final message in messages) {
-      // Kendi mesajlarımız veya yabancı mesajlar
-      // bildirim oluşturmaz.
       if (message.senderId != otherUserId) {
         continue;
       }
@@ -286,6 +250,7 @@ class NotificationService {
       }
 
       final requestId = Uri.encodeComponent(request.id);
+
       final messageId = Uri.encodeComponent(message.id);
 
       notifications.add(
@@ -302,14 +267,43 @@ class NotificationService {
 
     return List<AppNotification>.unmodifiable(notifications);
   }
-  // =========================================
-  // 8. BILDIRIMLERI BIRLESTIRME VE SIRALAMA
-  // =========================================
 
+  // Bekleyen faturaların hatırlatma bildirimlerini oluşturur.
+  static List<AppNotification> buildBillNotifications({
+    required Iterable<UpcomingBillModel> bills,
+    required String userId,
+    required DateTime referenceTime,
+  }) {
+    final reminders = BillReminderCalculator.generate(
+      currentUserId: userId,
+      bills: bills,
+      now: referenceTime,
+    );
+
+    final notifications = reminders.map((reminder) {
+      final createdAt = reminder.bill.createdAt.isAfter(reminder.triggeredAt)
+          ? reminder.bill.createdAt
+          : reminder.triggeredAt;
+
+      return AppNotification(
+        id: reminder.id,
+        type: AppNotificationType.billReminder,
+        title: reminder.title,
+        message: reminder.message,
+        createdAt: createdAt,
+        relatedId: reminder.bill.id,
+      );
+    });
+
+    return List<AppNotification>.unmodifiable(notifications);
+  }
+
+  // Bütün bildirimleri birleştirir ve sıralar.
   static List<AppNotification> mergeNotifications({
     required List<AppNotification> taskNotifications,
     required List<AppNotification> requestNotifications,
     required List<AppNotification> messageNotifications,
+    List<AppNotification> billNotifications = const [],
   }) {
     final uniqueNotifications = <String, AppNotification>{};
 
@@ -317,16 +311,15 @@ class NotificationService {
       ...taskNotifications,
       ...requestNotifications,
       ...messageNotifications,
+      ...billNotifications,
     ];
 
-    // Aynı bildirimin tekrar gösterilmesini engelle.
     for (final notification in allNotifications) {
       uniqueNotifications[notification.id] = notification;
     }
 
     final notifications = uniqueNotifications.values.toList();
 
-    // En yeni bildirim en üstte.
     notifications.sort((first, second) {
       final comparison = second.createdAt.compareTo(first.createdAt);
 
