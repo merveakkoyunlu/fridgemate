@@ -593,6 +593,161 @@ service cloud.firestore {
 
     match /houses/{houseId} {
 
+      function settlementPath(settlementId) {
+        return /databases/$(database)/documents/houses/$(houseId)/settlements/$(settlementId);
+      }
+
+      function settlementLockPath(fromUserId, toUserId) {
+        return /databases/$(database)/documents/houses/$(houseId)/settlementLocks/$(fromUserId)/recipients/$(toUserId);
+      }
+
+      function validSettlementId(id) {
+        return id is string
+          && id.matches('^[^/]+$')
+          && id != '.'
+          && id != '..';
+      }
+
+      // Borc odeme talepleri.
+      match /settlements/{settlementId} {
+
+        function validSettlementFields(data) {
+          return data.keys().hasAll([
+              'fromUserId',
+              'toUserId',
+              'amountKurus',
+              'status',
+              'createdAt',
+              'resolvedAt'
+            ])
+            && data.keys().hasOnly([
+              'fromUserId',
+              'toUserId',
+              'amountKurus',
+              'status',
+              'createdAt',
+              'resolvedAt'
+            ])
+            && validSettlementId(data.fromUserId)
+            && validSettlementId(data.toUserId)
+            && data.fromUserId != data.toUserId
+            && data.amountKurus is int
+            && data.amountKurus > 0
+            && data.amountKurus <= 1000000000;
+        }
+
+        function validSettlementCreation() {
+          let data = request.resource.data;
+          let lock = settlementLockPath(
+            data.fromUserId,
+            data.toUserId
+          );
+
+          return data.fromUserId == request.auth.uid
+            && exists(memberPath(houseId, data.toUserId))
+            && data.status == 'pending'
+            && data.createdAt == request.time
+            && data.resolvedAt == null
+            && !exists(lock)
+            && getAfter(lock).data.settlementId
+              == settlementId;
+        }
+
+        function validSettlementResolution() {
+          let oldData = resource.data;
+          let newData = request.resource.data;
+          let lock = settlementLockPath(
+            oldData.fromUserId,
+            oldData.toUserId
+          );
+
+          return oldData.status == 'pending'
+            && oldData.toUserId == request.auth.uid
+            && newData.status in ['approved', 'rejected']
+            && newData.resolvedAt == request.time
+            && newData.resolvedAt >= oldData.createdAt
+            && newData.diff(oldData).affectedKeys()
+              .hasOnly(['status', 'resolvedAt'])
+            && get(lock).data.settlementId
+              == settlementId
+            && !existsAfter(lock);
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validSettlementId(settlementId)
+          && validSettlementFields(request.resource.data)
+          && validSettlementCreation();
+
+        allow update: if isHouseMember(houseId)
+          && validSettlementFields(request.resource.data)
+          && validSettlementResolution();
+
+        allow delete: if false;
+      }
+
+      // Bekleyen odeme taleplerinin tekrarini engeller.
+      match /settlementLocks/{fromUserId}/recipients/{toUserId} {
+
+        function validLockCreation() {
+          let data = request.resource.data;
+          let payment = settlementPath(data.settlementId);
+
+          return data.keys().hasAll(['settlementId'])
+            && data.keys().hasOnly(['settlementId'])
+            && validSettlementId(data.settlementId)
+            && fromUserId == request.auth.uid
+            && fromUserId != toUserId
+            && !exists(payment)
+            && getAfter(payment).data.fromUserId
+              == fromUserId
+            && getAfter(payment).data.toUserId
+              == toUserId
+            && getAfter(payment).data.status
+              == 'pending'
+            && getAfter(payment).data.createdAt
+              == request.time;
+        }
+
+        function validLockDeletion() {
+          let payment = settlementPath(
+            resource.data.settlementId
+          );
+
+          let oldPayment = get(payment).data;
+          let newPayment = getAfter(payment).data;
+
+          return toUserId == request.auth.uid
+            && oldPayment.fromUserId == fromUserId
+            && oldPayment.toUserId == toUserId
+            && oldPayment.status == 'pending'
+            && newPayment.status in [
+              'approved',
+              'rejected'
+            ]
+            && newPayment.resolvedAt == request.time;
+        }
+
+        allow get: if isHouseMember(houseId)
+          && (
+            request.auth.uid == fromUserId
+            || request.auth.uid == toUserId
+          );
+
+        allow list: if false;
+
+        allow create: if isHouseMember(houseId)
+          && validLockCreation();
+
+        allow update: if false;
+
+        allow delete: if isHouseMember(houseId)
+          && validLockDeletion();
+      }
+
+
+
       // Yalnızca ilgili evin üyeleri okuyabilir.
 
       allow get: if isHouseMember(houseId);
