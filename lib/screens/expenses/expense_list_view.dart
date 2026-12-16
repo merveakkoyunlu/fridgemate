@@ -19,11 +19,20 @@ String formatExpenseAmount(int amountKurus) {
 class ExpenseListView extends StatefulWidget {
   final List<ExpenseModel> expenses;
   final List<HouseMemberModel> members;
+  final String currentUserId;
+
+  final ValueChanged<ExpenseCategory?> onAdd;
+  final ValueChanged<ExpenseModel> onEdit;
+  final ValueChanged<ExpenseModel> onDelete;
 
   const ExpenseListView({
     super.key,
     required this.expenses,
     required this.members,
+    required this.currentUserId,
+    required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   @override
@@ -32,6 +41,17 @@ class ExpenseListView extends StatefulWidget {
 
 class _ExpenseListViewState extends State<ExpenseListView> {
   ExpenseCategory? _selectedCategory;
+
+  // Gideri düzenleme ve silme yetkisini kontrol eder.
+  bool _canManage(ExpenseModel expense) {
+    if (expense.createdBy == widget.currentUserId) {
+      return true;
+    }
+
+    return widget.members.any(
+      (member) => member.userId == widget.currentUserId && member.isOwner,
+    );
+  }
 
   int _totalAmount(Iterable<ExpenseModel> expenses) {
     return expenses.fold<int>(
@@ -120,6 +140,7 @@ class _ExpenseListViewState extends State<ExpenseListView> {
     return '$day.$month.${local.year}';
   }
 
+  // Toplam ortak harcamayı gösterir.
   Widget _buildSummary(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -158,6 +179,7 @@ class _ExpenseListViewState extends State<ExpenseListView> {
               ],
             ),
           ),
+          const SizedBox(width: 12),
           Icon(
             Icons.account_balance_wallet_outlined,
             size: 42,
@@ -168,6 +190,7 @@ class _ExpenseListViewState extends State<ExpenseListView> {
     );
   }
 
+  // Tıklanabilir kategori kartı oluşturur.
   Widget _buildCategoryCard(BuildContext context, ExpenseCategory? category) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -265,7 +288,11 @@ class _ExpenseListViewState extends State<ExpenseListView> {
       builder: (context, constraints) {
         const spacing = 12.0;
 
-        final columns = constraints.maxWidth >= 650 ? 3 : 2;
+        final columns = constraints.maxWidth >= 650
+            ? 3
+            : constraints.maxWidth >= 280
+            ? 2
+            : 1;
 
         final width =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
@@ -285,6 +312,38 @@ class _ExpenseListViewState extends State<ExpenseListView> {
     );
   }
 
+  // Gider düzenleme ve silme işlemlerini gösterir.
+  Widget _buildExpenseActions(BuildContext context, ExpenseModel expense) {
+    if (!_canManage(expense)) {
+      return const SizedBox.shrink();
+    }
+
+    final colors = Theme.of(context).colorScheme;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        TextButton.icon(
+          onPressed: () {
+            widget.onEdit(expense);
+          },
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          label: const Text('Düzenle'),
+        ),
+        const SizedBox(width: 4),
+        TextButton.icon(
+          onPressed: () {
+            widget.onDelete(expense);
+          },
+          style: TextButton.styleFrom(foregroundColor: colors.error),
+          icon: const Icon(Icons.delete_outline, size: 18),
+          label: const Text('Sil'),
+        ),
+      ],
+    );
+  }
+
+  // Tek bir gider kaydını gösterir.
   Widget _buildExpenseCard(BuildContext context, ExpenseModel expense) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -337,36 +396,66 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  formatExpenseAmount(expense.amountKurus),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
               ],
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                formatExpenseAmount(expense.amountKurus),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             const Divider(height: 24),
             Wrap(
               spacing: 16,
               runSpacing: 8,
               children: [
-                Text(
-                  _formatDate(expense.expenseDate),
-                  style: theme.textTheme.bodySmall,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 15,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _formatDate(expense.expenseDate),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                 ),
-                Text(
-                  '${expense.participantCount} katılımcı',
-                  style: theme.textTheme.bodySmall,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.people_outline,
+                      size: 16,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${expense.participantCount} katılımcı',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                 ),
                 if (expense.dueDate != null)
                   Text(
-                    'Son tarih: ${_formatDate(expense.dueDate!)}',
+                    'Son tarih: '
+                    '${_formatDate(expense.dueDate!)}',
                     style: theme.textTheme.bodySmall,
                   ),
               ],
             ),
+            if (_canManage(expense)) ...[
+              const Divider(height: 24),
+              _buildExpenseActions(context, expense),
+            ],
           ],
         ),
       ),
@@ -394,6 +483,14 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                 : 'Bu kategoride henüz harcama bulunmuyor.',
             textAlign: TextAlign.center,
           ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () {
+              widget.onAdd(_selectedCategory);
+            },
+            icon: const Icon(Icons.add),
+            label: const Text('Gider Ekle'),
+          ),
         ],
       ),
     );
@@ -408,6 +505,14 @@ class _ExpenseListViewState extends State<ExpenseListView> {
       padding: const EdgeInsets.all(16),
       children: [
         _buildSummary(context),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () {
+            widget.onAdd(_selectedCategory);
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('Yeni Gider Ekle'),
+        ),
         const SizedBox(height: 24),
         Text(
           'Gider kategorileri',

@@ -11,6 +11,7 @@ import '../../services/house_service.dart';
 import '../../widgets/module_placeholder.dart';
 
 import 'expense_list_view.dart';
+import 'expense_form_dialog.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -166,6 +167,157 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
   late Stream<List<HouseMemberModel>> _membersStream;
   late Stream<List<ExpenseModel>> _expensesStream;
 
+  bool _deleting = false;
+
+  // Yeni gider ekleme formunu açar.
+  Future<void> _addExpense(
+    List<HouseMemberModel> members,
+    ExpenseCategory? category,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return ExpenseFormDialog(
+          members: members,
+          currentUserId: widget.userId,
+          initialCategory: category,
+          onSave: (data) async {
+            await _expenseService.addExpense(
+              houseId: widget.houseId,
+              title: data.title,
+              category: data.category,
+              billType: data.billType,
+              amountKurus: data.amountKurus,
+              paidBy: data.paidBy,
+              participantIds: data.participantIds,
+              expenseDate: data.expenseDate,
+              dueDate: data.dueDate,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // Mevcut gideri düzenleme formunu açar.
+  Future<void> _editExpense(
+    List<HouseMemberModel> members,
+    ExpenseModel expense,
+  ) async {
+    final memberIds = members.map((member) => member.userId).toSet();
+
+    if (!memberIds.contains(expense.paidBy) ||
+        !memberIds.containsAll(expense.participantIds)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Eski ev üyelerine ait giderler şu anda düzenlenemez.'),
+        ),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return ExpenseFormDialog(
+          members: members,
+          currentUserId: widget.userId,
+          expense: expense,
+          onSave: (data) async {
+            await _expenseService.updateExpense(
+              houseId: widget.houseId,
+              expenseId: expense.id,
+              title: data.title,
+              category: data.category,
+              billType: data.billType,
+              amountKurus: data.amountKurus,
+              paidBy: data.paidBy,
+              participantIds: data.participantIds,
+              expenseDate: data.expenseDate,
+              dueDate: data.dueDate,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // Kullanıcı onayıyla gideri siler.
+  Future<void> _deleteExpense(ExpenseModel expense) async {
+    if (_deleting) return;
+
+    setState(() {
+      _deleting = true;
+    });
+
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Gideri Sil'),
+            content: Text(
+              '"${expense.title}" adlı gideri silmek '
+              'istediğinizden emin misiniz?\n\n'
+              'Bu işlem borç ve alacak hesaplarını '
+              'değiştirecektir.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop(false);
+                },
+                child: const Text('Vazgeç'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(context).pop(true);
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+                child: const Text('Sil'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted || confirmed != true) return;
+
+      await _expenseService.deleteExpense(
+        houseId: widget.houseId,
+        expenseId: expense.id,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Gider başarıyla silindi.')));
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ExpenseServiceException
+                ? error.message
+                : 'Gider silinemedi. Lütfen tekrar deneyin.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _deleting = false;
+        });
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -240,6 +392,18 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
             return ExpenseListView(
               expenses: expensesSnapshot.data!,
               members: members,
+              currentUserId: widget.userId,
+              onAdd: (category) {
+                if (!_deleting) {
+                  _addExpense(members, category);
+                }
+              },
+              onEdit: (expense) {
+                if (!_deleting) {
+                  _editExpense(members, expense);
+                }
+              },
+              onDelete: _deleteExpense,
             );
           },
         );
