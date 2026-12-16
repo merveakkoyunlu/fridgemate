@@ -593,6 +593,86 @@ service cloud.firestore {
 
     match /houses/{houseId} {
 
+      function validFinancePeriod(year, month) {
+        return year is int
+          && year >= 1
+          && year <= 9999
+          && month is int
+          && month >= 1
+          && month <= 12;
+      }
+
+      function financeYearText(year) {
+        return year < 10
+          ? '000' + string(year)
+          : year < 100
+            ? '00' + string(year)
+            : year < 1000
+              ? '0' + string(year)
+              : string(year);
+      }
+
+      function financeMonthText(month) {
+        return month < 10
+          ? '0' + string(month)
+          : string(month);
+      }
+
+      function financePeriodId(year, month) {
+        return financeYearText(year)
+          + '-'
+          + financeMonthText(month);
+      }
+
+      // Aylik ev butcesi.
+      match /budgets/{budgetId} {
+
+        function validBudget(data) {
+          return data.keys().hasAll([
+              'year',
+              'month',
+              'amountKurus',
+              'updatedBy',
+              'updatedAt'
+            ])
+            && data.keys().hasOnly([
+              'year',
+              'month',
+              'amountKurus',
+              'updatedBy',
+              'updatedAt'
+            ])
+            && validFinancePeriod(data.year, data.month)
+            && budgetId == financePeriodId(
+              data.year,
+              data.month
+            )
+            && data.amountKurus is int
+            && data.amountKurus > 0
+            && data.amountKurus <= 1000000000
+            && data.updatedBy == request.auth.uid
+            && data.updatedAt == request.time;
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseOwner(houseId)
+          && validBudget(request.resource.data);
+
+        allow update: if isHouseOwner(houseId)
+          && validBudget(request.resource.data)
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'amountKurus',
+              'updatedBy',
+              'updatedAt'
+            ]);
+
+        allow delete: if isHouseOwner(houseId);
+      }
+
+
+
       function validFinanceId(id) {
         return id is string
           && id.matches('^[^/]+$')
