@@ -5,12 +5,15 @@ import '../../models/expense_model.dart';
 import '../../models/house_member_model.dart';
 
 import 'expense_list_view.dart';
+import '../../models/settlement_model.dart';
+import 'settlement_history_view.dart';
 
 class DebtSummaryView extends StatelessWidget {
   final String houseId;
   final String currentUserId;
   final List<ExpenseModel> expenses;
   final List<HouseMemberModel> members;
+  final List<SettlementModel> settlements;
 
   final Widget? paymentRequests;
   final ValueChanged<DebtTransfer>? onReportPayment;
@@ -22,6 +25,7 @@ class DebtSummaryView extends StatelessWidget {
     required this.currentUserId,
     required this.expenses,
     required this.members,
+    this.settlements = const [],
     this.paymentRequests,
     this.onReportPayment,
     this.canReportPayment,
@@ -72,7 +76,6 @@ class DebtSummaryView extends StatelessWidget {
     return balance > 0 ? '+$amount' : amount;
   }
 
-  // Geçmiş giderlerdeki eski üyeleri de hesaplamaya dahil eder.
   Set<String> _calculationMemberIds() {
     return {
       currentUserId,
@@ -81,6 +84,11 @@ class DebtSummaryView extends StatelessWidget {
         expense.paidBy,
         ...expense.participantIds,
       ],
+      for (final settlement in settlements)
+        if (settlement.isApproved) ...[
+          settlement.fromUserId,
+          settlement.toUserId,
+        ],
     };
   }
 
@@ -502,10 +510,11 @@ class DebtSummaryView extends StatelessWidget {
     late final DebtCalculationResult result;
 
     try {
-      result = DebtCalculator.calculate(
+      result = DebtCalculator.calculateWithSettlements(
         houseId: houseId,
         memberIds: _calculationMemberIds(),
         expenses: expenses,
+        settlements: settlements,
       );
     } on FormatException {
       return _buildErrorState(context);
@@ -544,7 +553,7 @@ class DebtSummaryView extends StatelessWidget {
         const SizedBox(height: 12),
         ?paymentRequests,
         Text(
-          'Bakiyeler tüm harcama geçmişi üzerinden hesaplanır.',
+          'Bakiyeler tüm harcamalar ve onaylanan ödemeler üzerinden hesaplanır.',
           style: theme.textTheme.bodySmall,
           textAlign: TextAlign.center,
         ),
@@ -576,6 +585,13 @@ class DebtSummaryView extends StatelessWidget {
         else
           for (final transfer in transfers)
             _buildTransferCard(context, transfer),
+
+        SettlementHistoryView(
+          currentUserId: currentUserId,
+          settlements: settlements,
+          members: members,
+        ),
+
         const SizedBox(height: 16),
         Text(
           'Uygulama gerçek para transferi gerçekleştirmez.',

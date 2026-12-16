@@ -443,6 +443,7 @@ class _SettlementDebtViewState extends State<SettlementDebtView> {
           currentUserId: widget.currentUserId,
           expenses: widget.expenses,
           members: widget.members,
+          settlements: settlements,
           paymentRequests: _buildPaymentRequests(context, settlements),
           canReportPayment: (transfer) =>
               !_busy &&
