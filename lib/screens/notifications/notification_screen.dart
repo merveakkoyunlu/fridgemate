@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/app_notification.dart';
 import '../../services/notification_feed.dart';
+import '../expenses/expenses_screen.dart';
 import '../roommate/roommate_chat_screen.dart';
 import '../roommate/roommate_requests_screen.dart';
 import '../tasks/tasks_screen.dart';
@@ -19,7 +20,7 @@ class NotificationScreen extends StatefulWidget {
 class _NotificationScreenState extends State<NotificationScreen> {
   bool _isSaving = false;
 
-  // Bildirim türüne göre simge seç.
+  // Bildirim türüne göre simge seçer.
   IconData _getIcon(AppNotificationType type) {
     switch (type) {
       case AppNotificationType.roommateRequest:
@@ -39,16 +40,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
       case AppNotificationType.taskOverdue:
         return Icons.warning_amber_rounded;
+
+      case AppNotificationType.billReminder:
+        return Icons.receipt_long;
     }
   }
 
-  // Bildirim türüne göre renk seç.
+  // Bildirim türüne göre renk seçer.
   Color _getColor(AppNotificationType type) {
     switch (type) {
       case AppNotificationType.taskOverdue:
         return Colors.red;
 
       case AppNotificationType.taskReminder:
+      case AppNotificationType.billReminder:
         return Colors.orange;
 
       case AppNotificationType.requestAccepted:
@@ -59,7 +64,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
-  // Bildirimin tarihini düzenle.
+  // Bildirimin tarihini düzenler.
   String _formatDate(DateTime date) {
     final local = date.toLocal();
 
@@ -71,7 +76,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return '$day.$month.${local.year} • $hour:$minute';
   }
 
-  // Okundu işaretleme işlemlerini yönet.
+  // Okundu işaretleme işlemlerini yönetir.
   Future<void> _save(Future<void> Function() action) async {
     if (_isSaving) return;
 
@@ -102,7 +107,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Future<void> _openNotification(AppNotification notification) async {
     if (_isSaving) return;
 
-    // Bildirim okunmamışsa okundu olarak işaretle.
     if (widget.feed.readStateAvailable &&
         !widget.feed.isRead(notification.id)) {
       await _save(() => widget.feed.markAsRead(notification.id));
@@ -130,6 +134,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         } else {
           destination = const RoommateRequestsScreen();
         }
+
         break;
 
       case AppNotificationType.taskAssigned:
@@ -137,13 +142,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
       case AppNotificationType.taskOverdue:
         destination = const TasksScreen();
         break;
+
+      case AppNotificationType.billReminder:
+        destination = const ExpensesScreen();
+        break;
     }
 
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (context) => destination));
   }
 
-  // Tek bir bildirim kartı.
+  // Tek bir bildirim kartını oluşturur.
   Widget _buildNotificationCard(AppNotification notification) {
     final feed = widget.feed;
 
@@ -154,39 +163,28 @@ class _NotificationScreenState extends State<NotificationScreen> {
       color: feed.readStateAvailable && !isRead
           ? AppColors.lightLavender
           : null,
-
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
-
         leading: CircleAvatar(
           backgroundColor: AppColors.softLavender,
-
           child: Icon(_getIcon(notification.type), color: color),
         ),
-
         title: Text(
           notification.title,
-
           style: TextStyle(
             fontWeight: !feed.readStateAvailable || isRead
                 ? FontWeight.w500
                 : FontWeight.bold,
           ),
         ),
-
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-
           children: [
             const SizedBox(height: 8),
-
             Text(notification.message),
-
             const SizedBox(height: 8),
-
             Text(
               _formatDate(notification.createdAt),
-
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
@@ -194,11 +192,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
             ),
           ],
         ),
-
         trailing: feed.readStateAvailable && !isRead
             ? const Icon(Icons.circle, size: 10, color: AppColors.primary)
             : null,
-
         onTap: _isSaving ? null : () => _openNotification(notification),
       ),
     );
@@ -209,32 +205,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-
         child: Column(
           mainAxisSize: MainAxisSize.min,
-
           children: [
             const Icon(
               Icons.notifications_none,
               size: 76,
               color: AppColors.primary,
             ),
-
             const SizedBox(height: 20),
-
             Text(
               'Henüz bildirimin yok',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-
             const SizedBox(height: 8),
-
             const Text(
-              'Yeni görevlerin, mesajların ve tanışma '
-              'isteklerin burada görünecek.',
-
+              'Yeni görevlerin, mesajların, tanışma '
+              'isteklerin ve fatura hatırlatmaların '
+              'burada görünecek.',
               textAlign: TextAlign.center,
-
               style: TextStyle(color: AppColors.textSecondary),
             ),
           ],
@@ -247,7 +236,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: widget.feed,
-
       builder: (context, child) {
         final feed = widget.feed;
         final notifications = feed.notifications;
@@ -255,13 +243,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
         return Scaffold(
           appBar: AppBar(
             title: const Text('Bildirimler'),
-
             actions: [
               IconButton(
                 tooltip: 'Tümünü okundu işaretle',
-
                 icon: const Icon(Icons.done_all),
-
                 onPressed:
                     _isSaving ||
                         feed.isLoading ||
@@ -272,36 +257,28 @@ class _NotificationScreenState extends State<NotificationScreen> {
               ),
             ],
           ),
-
           body: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-
               children: [
                 if (_isSaving || feed.isLoading)
                   const LinearProgressIndicator(),
-
                 if (feed.errorMessage != null)
                   Padding(
                     padding: const EdgeInsets.all(16),
-
                     child: Text(
                       feed.errorMessage!,
                       style: const TextStyle(color: Colors.red),
                     ),
                   ),
-
                 if (feed.readStateAvailable)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-
                     child: Text(
                       '${feed.unreadCount} okunmamış bildirim',
-
                       style: const TextStyle(color: AppColors.textSecondary),
                     ),
                   ),
-
                 Expanded(
                   child: notifications.isEmpty
                       ? feed.isLoading
@@ -313,12 +290,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             : _buildEmptyState()
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
-
                           itemCount: notifications.length,
-
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: 8),
-
                           itemBuilder: (context, index) {
                             return _buildNotificationCard(notifications[index]);
                           },

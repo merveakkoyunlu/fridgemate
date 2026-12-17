@@ -668,6 +668,800 @@ service cloud.firestore {
     // Ev yönetimi
     match /houses/{houseId} {
 
+
+      function recurringTemplatePath(templateId) {
+        return /databases/$(database)/documents/houses/$(houseId)/recurringBills/$(templateId);
+      }
+
+      function recurringOccurrencePath(occurrenceId) {
+        return /databases/$(database)/documents/houses/$(houseId)/recurringBillOccurrences/$(occurrenceId);
+      }
+
+      function recurringOccurrenceId(templateId, year, month) {
+        return 'rec_' + templateId + '_' + financePeriodId(year, month);
+      }
+
+      function validRecurringPeriod(year, month) {
+        let earliest = request.time - duration.value(12, 'h');
+        let latest = request.time + duration.value(14, 'h');
+
+        return validFinancePeriod(year, month)
+          && (
+            (
+              year == earliest.year()
+              && month == earliest.month()
+            )
+            || (
+              year == latest.year()
+              && month == latest.month()
+            )
+          );
+      }
+
+      function validRecurringDueDate(date, template, year, month) {
+        return date is timestamp
+          && date.year() == year
+          && date.month() == month
+          && date == timestamp.date(
+            date.year(),
+            date.month(),
+            date.day()
+          )
+          && (
+            date.day() == template.dueDay
+            || (
+              date.day() < template.dueDay
+              && (date + duration.value(1, 'd')).month() != month
+            )
+          );
+      }
+
+      function validRecurringParticipants(ids) {
+        return validParticipantList(ids)
+          && validFinanceMember(ids[0])
+          && (ids.size() < 2 || validFinanceMember(ids[1]))
+          && (ids.size() < 3 || validFinanceMember(ids[2]))
+          && (ids.size() < 4 || validFinanceMember(ids[3]))
+          && (ids.size() < 5 || validFinanceMember(ids[4]))
+          && (ids.size() < 6 || validFinanceMember(ids[5]))
+          && (ids.size() < 7 || validFinanceMember(ids[6]));
+      }
+
+      function validRecurringBillLink(billId, data) {
+        let path = recurringOccurrencePath(billId);
+
+        return !exists(path)
+          && getAfter(path).data.billId == billId
+          && getAfter(path).data.createdBy == request.auth.uid
+          && getAfter(path).data.createdAt == request.time
+          && validRecurringParticipants(data.participantIds);
+      }
+
+      // Tekrarlanan fatura sablonlari.
+      match /recurringBills/{templateId} {
+
+        function templateFields() {
+          return [
+            'title',
+            'billType',
+            'amountKurus',
+            'participantIds',
+            'dueDay',
+            'startYear',
+            'startMonth',
+            'isActive',
+            'createdBy',
+            'createdAt',
+            'updatedAt'
+          ];
+        }
+
+        function validTemplate(data) {
+          return data.keys().hasAll(templateFields())
+            && data.keys().hasOnly(templateFields())
+            && validFinanceTitle(data.title)
+            && validBillType(data.billType)
+            && validFinanceAmount(data.amountKurus)
+            && validParticipantList(data.participantIds)
+            && data.dueDay is int
+            && data.dueDay >= 1
+            && data.dueDay <= 31
+            && validFinancePeriod(
+              data.startYear,
+              data.startMonth
+            )
+            && data.isActive is bool
+            && validFinanceId(data.createdBy)
+            && validFinanceTimestamps(data);
+        }
+
+        function validTemplateUpdate() {
+          let data = request.resource.data;
+          let changes = data.diff(resource.data).affectedKeys();
+
+          return changes.hasOnly([
+              'title',
+              'billType',
+              'amountKurus',
+              'participantIds',
+              'dueDay',
+              'startYear',
+              'startMonth',
+              'isActive',
+              'updatedAt'
+            ])
+            && (
+              (
+                data.isActive == false
+                && changes.hasOnly([
+                  'isActive',
+                  'updatedAt'
+                ])
+              )
+              || validFinanceParticipants(data.participantIds)
+            );
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validFinanceId(templateId)
+          && validTemplate(request.resource.data)
+          && validFinanceCreation(request.resource.data)
+          && validFinanceParticipants(
+            request.resource.data.participantIds
+          )
+          && request.resource.data.isActive == true;
+
+        allow update: if signedIn()
+          && canManageFinance(resource.data)
+          && validTemplate(request.resource.data)
+          && validTemplateUpdate();
+
+        allow delete: if signedIn()
+          && canManageFinance(resource.data);
+      }
+
+      // Kalici aylik fatura uretim kayitlari.
+      match /recurringBillOccurrences/{occurrenceId} {
+
+        function validOccurrence(data) {
+          return data.keys().hasAll([
+              'templateId',
+              'billId',
+              'year',
+              'month',
+              'createdBy',
+              'createdAt'
+            ])
+            && data.keys().hasOnly([
+              'templateId',
+              'billId',
+              'year',
+              'month',
+              'createdBy',
+              'createdAt'
+            ])
+            && validFinanceId(data.templateId)
+            && validFinanceId(data.billId)
+            && validRecurringPeriod(data.year, data.month)
+            && data.billId == occurrenceId
+            && occurrenceId == recurringOccurrenceId(
+              data.templateId,
+              data.year,
+              data.month
+            )
+            && data.createdBy == request.auth.uid
+            && data.createdAt == request.time;
+        }
+
+        function matchesRecurringTemplate(bill, template, data) {
+          return template.isActive == true
+            && data.year * 12 + data.month
+              >= template.startYear * 12 + template.startMonth
+            && bill.title == template.title
+            && bill.billType == template.billType
+            && bill.amountKurus == template.amountKurus
+            && bill.participantIds == template.participantIds
+            && bill.createdBy == request.auth.uid
+            && bill.createdAt == request.time
+            && bill.updatedAt == request.time
+            && validRecurringDueDate(
+              bill.dueDate,
+              template,
+              data.year,
+              data.month
+            )
+            && (
+              bill.participantIds.size() < 8
+              || validFinanceMember(bill.participantIds[7])
+            );
+        }
+
+        function validOccurrenceCreation() {
+          let data = request.resource.data;
+          let template = get(
+            recurringTemplatePath(data.templateId)
+          ).data;
+          let bill = getAfter(
+            upcomingBillPath(data.billId)
+          ).data;
+
+          return !exists(upcomingBillPath(data.billId))
+            && !exists(expensePath('bill_' + data.billId))
+            && matchesRecurringTemplate(
+              bill,
+              template,
+              data
+            );
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validOccurrence(request.resource.data)
+          && validOccurrenceCreation();
+
+        allow update, delete: if false;
+      }
+
+
+
+      function validFinancePeriod(year, month) {
+        return year is int
+          && year >= 1
+          && year <= 9999
+          && month is int
+          && month >= 1
+          && month <= 12;
+      }
+
+      function financeYearText(year) {
+        return year < 10
+          ? '000' + string(year)
+          : year < 100
+            ? '00' + string(year)
+            : year < 1000
+              ? '0' + string(year)
+              : string(year);
+      }
+
+      function financeMonthText(month) {
+        return month < 10
+          ? '0' + string(month)
+          : string(month);
+      }
+
+      function financePeriodId(year, month) {
+        return financeYearText(year)
+          + '-'
+          + financeMonthText(month);
+      }
+
+      // Aylik ev butcesi.
+      match /budgets/{budgetId} {
+
+        function validBudget(data) {
+          return data.keys().hasAll([
+              'year',
+              'month',
+              'amountKurus',
+              'updatedBy',
+              'updatedAt'
+            ])
+            && data.keys().hasOnly([
+              'year',
+              'month',
+              'amountKurus',
+              'updatedBy',
+              'updatedAt'
+            ])
+            && validFinancePeriod(data.year, data.month)
+            && budgetId == financePeriodId(
+              data.year,
+              data.month
+            )
+            && data.amountKurus is int
+            && data.amountKurus > 0
+            && data.amountKurus <= 1000000000
+            && data.updatedBy == request.auth.uid
+            && data.updatedAt == request.time;
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseOwner(houseId)
+          && validBudget(request.resource.data);
+
+        allow update: if isHouseOwner(houseId)
+          && validBudget(request.resource.data)
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'amountKurus',
+              'updatedBy',
+              'updatedAt'
+            ]);
+
+        allow delete: if isHouseOwner(houseId);
+      }
+
+
+
+      function validFinanceId(id) {
+        return id is string
+          && id.matches('^[^/]+$')
+          && id != '.'
+          && id != '..';
+      }
+
+      function validFinanceTitle(title) {
+        return title is string
+          && title.trim().size() > 0
+          && title.size() <= 100;
+      }
+
+      function validFinanceAmount(amount) {
+        return amount is int
+          && amount > 0
+          && amount <= 100000000;
+      }
+
+      function validBillType(type) {
+        return type in [
+          'electricity',
+          'water',
+          'naturalGas',
+          'internet',
+          'maintenance',
+          'other'
+        ];
+      }
+
+      function validParticipantList(ids) {
+        return ids is list
+          && ids.size() >= 1
+          && ids.size() <= 8
+          && ids.toSet().size() == ids.size();
+      }
+
+      function validFinanceMember(userId) {
+        return validFinanceId(userId)
+          && exists(memberPath(houseId, userId));
+      }
+
+      function validFinanceParticipants(ids) {
+        return validParticipantList(ids)
+          && validFinanceMember(ids[0])
+          && (ids.size() < 2 || validFinanceMember(ids[1]))
+          && (ids.size() < 3 || validFinanceMember(ids[2]))
+          && (ids.size() < 4 || validFinanceMember(ids[3]))
+          && (ids.size() < 5 || validFinanceMember(ids[4]))
+          && (ids.size() < 6 || validFinanceMember(ids[5]))
+          && (ids.size() < 7 || validFinanceMember(ids[6]))
+          && (ids.size() < 8 || validFinanceMember(ids[7]));
+      }
+
+      function canManageFinance(data) {
+        let member = get(
+          memberPath(houseId, request.auth.uid)
+        );
+
+        return member != null
+          && (
+            data.createdBy == request.auth.uid
+            || member.data.role == 'owner'
+          );
+      }
+
+      function validFinanceTimestamps(data) {
+        return data.createdAt is timestamp
+          && data.updatedAt is timestamp
+          && data.updatedAt >= data.createdAt
+          && data.updatedAt == request.time;
+      }
+
+      function validFinanceCreation(data) {
+        return data.createdBy == request.auth.uid
+          && data.createdAt == request.time
+          && data.updatedAt == request.time;
+      }
+
+      function upcomingBillPath(billId) {
+        return /databases/$(database)/documents/houses/$(houseId)/upcomingBills/$(billId);
+      }
+
+      function expensePath(expenseId) {
+        return /databases/$(database)/documents/houses/$(houseId)/expenses/$(expenseId);
+      }
+
+      function matchesBillPayment(expense, bill) {
+        return expense.category == 'bill'
+          && expense.title == bill.title
+          && expense.billType == bill.billType
+          && expense.amountKurus == bill.amountKurus
+          && expense.participantIds == bill.participantIds
+          && expense.paidBy == request.auth.uid
+          && expense.createdBy == request.auth.uid
+          && expense.createdAt == request.time
+          && expense.updatedAt == request.time
+          && expense.dueDate is timestamp
+          && expense.dueDate >= bill.dueDate - duration.value(1, 'd')
+          && expense.dueDate <= bill.dueDate + duration.value(1, 'd');
+      }
+
+      // Gerceklesmis harcama kayitlari.
+      match /expenses/{expenseId} {
+
+        function expenseFields() {
+          return [
+            'title',
+            'category',
+            'billType',
+            'amountKurus',
+            'paidBy',
+            'participantIds',
+            'expenseDate',
+            'dueDate',
+            'createdBy',
+            'createdAt',
+            'updatedAt'
+          ];
+        }
+
+        function validExpenseFields(data) {
+          return data.keys().hasAll(expenseFields())
+            && data.keys().hasOnly(expenseFields())
+            && validFinanceTitle(data.title)
+            && validFinanceAmount(data.amountKurus)
+            && validFinanceId(data.createdBy)
+            && validFinanceId(data.paidBy)
+            && validParticipantList(data.participantIds)
+            && data.category in [
+              'rent',
+              'bill',
+              'groceries',
+              'household',
+              'other'
+            ]
+            && (
+              (
+                data.category == 'bill'
+                && validBillType(data.billType)
+                && (
+                  data.dueDate == null
+                  || data.dueDate is timestamp
+                )
+              )
+              || (
+                  data.category != 'bill'
+                  && data.billType == null
+                  && (
+                      data.dueDate == null
+                      || data.dueDate is timestamp
+                  )
+              )
+            )
+            && data.expenseDate is timestamp
+            && data.expenseDate <= request.time
+            && validFinanceTimestamps(data);
+        }
+
+        function validConvertedExpense() {
+          let billId = expenseId.replace('^bill_', '');
+          let bill = get(upcomingBillPath(billId));
+
+          return bill != null
+            && matchesBillPayment(
+              request.resource.data,
+              bill.data
+            )
+            && !existsAfter(upcomingBillPath(billId));
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validFinanceId(expenseId)
+          && validExpenseFields(request.resource.data)
+          && validFinanceCreation(request.resource.data)
+          && (
+            (
+              !expenseId.matches('^bill_.*')
+              && validFinanceMember(
+                request.resource.data.paidBy
+              )
+              && validFinanceParticipants(
+                request.resource.data.participantIds
+              )
+            )
+            || (
+              expenseId.matches('^bill_.+')
+              && validConvertedExpense()
+            )
+          );
+
+        allow update: if signedIn()
+          && canManageFinance(resource.data)
+          && validExpenseFields(request.resource.data)
+          && validFinanceMember(
+            request.resource.data.paidBy
+          )
+          && validFinanceParticipants(
+            request.resource.data.participantIds
+          )
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'title',
+              'category',
+              'billType',
+              'amountKurus',
+              'paidBy',
+              'participantIds',
+              'expenseDate',
+              'dueDate',
+              'updatedAt'
+            ]);
+
+        allow delete: if signedIn()
+          && canManageFinance(resource.data);
+      }
+
+      // Henuz odenmemis faturalar.
+      match /upcomingBills/{billId} {
+
+        allow create: if isHouseMember(houseId)
+          && billId.matches('^rec_.+')
+          && validFinanceId(billId)
+          && validUpcomingBill(request.resource.data)
+          && validFinanceCreation(request.resource.data)
+          && validRecurringBillLink(
+            billId,
+            request.resource.data
+          );
+
+
+
+        function upcomingBillFields() {
+          return [
+            'title',
+            'billType',
+            'amountKurus',
+            'participantIds',
+            'dueDate',
+            'createdBy',
+            'createdAt',
+            'updatedAt'
+          ];
+        }
+
+        function validUpcomingBill(data) {
+          return data.keys().hasAll(upcomingBillFields())
+            && data.keys().hasOnly(upcomingBillFields())
+            && validFinanceTitle(data.title)
+            && validBillType(data.billType)
+            && validFinanceAmount(data.amountKurus)
+            && validParticipantList(data.participantIds)
+            && validFinanceId(data.createdBy)
+            && data.dueDate is timestamp
+            && data.dueDate == timestamp.date(
+              data.dueDate.year(),
+              data.dueDate.month(),
+              data.dueDate.day()
+            )
+            && validFinanceTimestamps(data);
+        }
+
+        function validUpcomingBillDeletion() {
+          let paidExpenseId = 'bill_' + billId;
+          let paid = getAfter(expensePath(paidExpenseId));
+
+          return (
+            paid == null
+            && canManageFinance(resource.data)
+          )
+          || (
+            paid != null
+            && matchesBillPayment(
+              paid.data,
+              resource.data
+            )
+            && validFinanceParticipants(
+              resource.data.participantIds
+            )
+          );
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validFinanceId(billId)
+          && !billId.matches('^rec_.*')
+          && validUpcomingBill(request.resource.data)
+          && validFinanceCreation(request.resource.data)
+          && validFinanceParticipants(
+            request.resource.data.participantIds
+          );
+
+        allow update: if signedIn()
+          && canManageFinance(resource.data)
+          && validUpcomingBill(request.resource.data)
+          && validFinanceParticipants(
+            request.resource.data.participantIds
+          )
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'title',
+              'billType',
+              'amountKurus',
+              'participantIds',
+              'dueDate',
+              'updatedAt'
+            ]);
+
+        allow delete: if isHouseMember(houseId)
+          && validUpcomingBillDeletion();
+      }
+
+
+
+      function settlementPath(settlementId) {
+        return /databases/$(database)/documents/houses/$(houseId)/settlements/$(settlementId);
+      }
+
+      function settlementLockPath(fromUserId, toUserId) {
+        return /databases/$(database)/documents/houses/$(houseId)/settlementLocks/$(fromUserId)/recipients/$(toUserId);
+      }
+
+      function validSettlementId(id) {
+        return id is string
+          && id.matches('^[^/]+$')
+          && id != '.'
+          && id != '..';
+      }
+
+      // Borc odeme talepleri.
+      match /settlements/{settlementId} {
+
+        function validSettlementFields(data) {
+          return data.keys().hasAll([
+              'fromUserId',
+              'toUserId',
+              'amountKurus',
+              'status',
+              'createdAt',
+              'resolvedAt'
+            ])
+            && data.keys().hasOnly([
+              'fromUserId',
+              'toUserId',
+              'amountKurus',
+              'status',
+              'createdAt',
+              'resolvedAt'
+            ])
+            && validSettlementId(data.fromUserId)
+            && validSettlementId(data.toUserId)
+            && data.fromUserId != data.toUserId
+            && data.amountKurus is int
+            && data.amountKurus > 0
+            && data.amountKurus <= 1000000000;
+        }
+
+        function validSettlementCreation() {
+          let data = request.resource.data;
+          let lock = settlementLockPath(
+            data.fromUserId,
+            data.toUserId
+          );
+
+          return data.fromUserId == request.auth.uid
+            && exists(memberPath(houseId, data.toUserId))
+            && data.status == 'pending'
+            && data.createdAt == request.time
+            && data.resolvedAt == null
+            && !exists(lock)
+            && getAfter(lock).data.settlementId
+              == settlementId;
+        }
+
+        function validSettlementResolution() {
+          let oldData = resource.data;
+          let newData = request.resource.data;
+          let lock = settlementLockPath(
+            oldData.fromUserId,
+            oldData.toUserId
+          );
+
+          return oldData.status == 'pending'
+            && oldData.toUserId == request.auth.uid
+            && newData.status in ['approved', 'rejected']
+            && newData.resolvedAt == request.time
+            && newData.resolvedAt >= oldData.createdAt
+            && newData.diff(oldData).affectedKeys()
+              .hasOnly(['status', 'resolvedAt'])
+            && get(lock).data.settlementId
+              == settlementId
+            && !existsAfter(lock);
+        }
+
+        allow read: if isHouseMember(houseId);
+
+        allow create: if isHouseMember(houseId)
+          && validSettlementId(settlementId)
+          && validSettlementFields(request.resource.data)
+          && validSettlementCreation();
+
+        allow update: if isHouseMember(houseId)
+          && validSettlementFields(request.resource.data)
+          && validSettlementResolution();
+
+        allow delete: if false;
+      }
+
+      // Bekleyen odeme taleplerinin tekrarini engeller.
+      match /settlementLocks/{fromUserId}/recipients/{toUserId} {
+
+        function validLockCreation() {
+          let data = request.resource.data;
+          let payment = settlementPath(data.settlementId);
+
+          return data.keys().hasAll(['settlementId'])
+            && data.keys().hasOnly(['settlementId'])
+            && validSettlementId(data.settlementId)
+            && fromUserId == request.auth.uid
+            && fromUserId != toUserId
+            && !exists(payment)
+            && getAfter(payment).data.fromUserId
+              == fromUserId
+            && getAfter(payment).data.toUserId
+              == toUserId
+            && getAfter(payment).data.status
+              == 'pending'
+            && getAfter(payment).data.createdAt
+              == request.time;
+        }
+
+        function validLockDeletion() {
+          let payment = settlementPath(
+            resource.data.settlementId
+          );
+
+          let oldPayment = get(payment).data;
+          let newPayment = getAfter(payment).data;
+
+          return toUserId == request.auth.uid
+            && oldPayment.fromUserId == fromUserId
+            && oldPayment.toUserId == toUserId
+            && oldPayment.status == 'pending'
+            && newPayment.status in [
+              'approved',
+              'rejected'
+            ]
+            && newPayment.resolvedAt == request.time;
+        }
+
+        allow get: if isHouseMember(houseId)
+          && (
+            request.auth.uid == fromUserId
+            || request.auth.uid == toUserId
+          );
+
+        allow list: if false;
+
+        allow create: if isHouseMember(houseId)
+          && validLockCreation();
+
+        allow update: if false;
+
+        allow delete: if isHouseMember(houseId)
+          && validLockDeletion();
+      }
+
+
+
+
+
+
       allow get: if isHouseMember(houseId);
 
       allow list: if false;

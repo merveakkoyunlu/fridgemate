@@ -6,6 +6,7 @@ enum AppNotificationType {
   taskAssigned,
   taskReminder,
   taskOverdue,
+  billReminder,
 }
 
 // Tek bir bildirimin bilgilerini tutar.
@@ -16,7 +17,7 @@ class AppNotification {
   final String message;
   final DateTime createdAt;
 
-  // Bildirimin ilişkili olduğu görev, istek veya mesaj.
+  // Bildirimin ilişkili olduğu kaydın kimliği.
   final String? relatedId;
 
   const AppNotification({
