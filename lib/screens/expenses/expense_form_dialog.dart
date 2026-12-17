@@ -58,7 +58,7 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
 
   late Set<String> _participants;
 
-  late DateTime _expenseDate;
+  late final DateTime _expenseDate;
   DateTime? _dueDate;
 
   bool _saving = false;
@@ -96,7 +96,11 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
         ? widget.members.map((member) => member.userId).toSet()
         : {widget.currentUserId};
 
-    _expenseDate = expense?.expenseDate.toLocal() ?? DateTime.now();
+    final now = DateTime.now();
+
+    _expenseDate =
+        expense?.expenseDate.toLocal() ??
+        DateTime(now.year, now.month, now.day);
 
     _dueDate = expense?.dueDate?.toLocal();
   }
@@ -171,14 +175,14 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     return amount;
   }
 
-  Future<void> _selectDate({required bool isDueDate}) async {
+  Future<void> _selectDueDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
     final firstDate = DateTime(1900);
-    final lastDate = isDueDate ? DateTime(2200, 12, 31) : today;
+    final lastDate = DateTime(2200, 12, 31);
 
-    final selected = isDueDate ? _dueDate ?? today : _expenseDate;
+    final selected = _dueDate ?? today;
 
     final initialDate = selected.isBefore(firstDate)
         ? firstDate
@@ -196,11 +200,7 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     if (!mounted || date == null) return;
 
     setState(() {
-      if (isDueDate) {
-        _dueDate = date;
-      } else {
-        _expenseDate = date;
-      }
+      _dueDate = date;
     });
   }
 
@@ -518,28 +518,17 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                           },
                   ),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _saving
-                      ? null
-                      : () => _selectDate(isDueDate: false),
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(
-                    'Harcama tarihi: '
-                    '${_formatDate(_expenseDate)}',
-                  ),
-                ),
+
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _selectDate(isDueDate: true),
+                        onPressed: _saving ? null : _selectDueDate,
                         icon: const Icon(Icons.event_outlined),
                         label: Text(
                           _dueDate == null
                               ? 'Son ödeme tarihi seç'
-                              : _formatDate(_dueDate!),
+                              : 'Son ödeme tarihi: ${_formatDate(_dueDate!)}',
                         ),
                       ),
                     ),

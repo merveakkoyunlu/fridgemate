@@ -1133,9 +1133,12 @@ service cloud.firestore {
                 )
               )
               || (
-                data.category != 'bill'
-                && data.billType == null
-                && data.dueDate == null
+                  data.category != 'bill'
+                  && data.billType == null
+                  && (
+                      data.dueDate == null
+                      || data.dueDate is timestamp
+                  )
               )
             )
             && data.expenseDate is timestamp

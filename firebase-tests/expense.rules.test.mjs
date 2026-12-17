@@ -555,4 +555,127 @@ test('Tekrarlanan fatura kimligi bagimsiz olusturulamaz', async () => {
       billData(),
     ),
   );
-});
+});test('Market gideri son odeme tarihi ile olusturulabilir', async () => {
+     const db = userDb('userB');
+
+     await assertSucceeds(
+       createExpense(db, {
+         dueDate,
+       }),
+     );
+
+     const snapshot = await assertSucceeds(
+       getDoc(expenseRef(db)),
+     );
+
+     assert.equal(
+       snapshot.data().dueDate.toMillis(),
+       dueDate.toMillis(),
+     );
+   });
+
+   test('Gider son odeme tarihi olmadan olusturulabilir', async () => {
+     const db = userDb('userB');
+
+     await assertSucceeds(
+       createExpense(db, {
+         dueDate: null,
+       }),
+     );
+   });
+
+   test('Gecersiz son odeme tarihi reddedilir', async () => {
+     const db = userDb('userB');
+
+     for (const invalidDate of [
+       '2026-12-24',
+       123456,
+       true,
+       {},
+       [],
+     ]) {
+       await assertFails(
+         createExpense(db, {
+           dueDate: invalidDate,
+         }),
+       );
+     }
+   });
+
+   test('Gider sahibi son odeme tarihi ekleyebilir', async () => {
+     const db = userDb('userB');
+
+     await assertSucceeds(createExpense(db));
+
+     await assertSucceeds(
+       updateDoc(expenseRef(db), {
+         dueDate,
+         updatedAt: serverTimestamp(),
+       }),
+     );
+   });
+
+   test('Gider sahibi son odeme tarihini kaldirabilir', async () => {
+     const db = userDb('userB');
+
+     await assertSucceeds(
+       createExpense(db, {
+         dueDate,
+       }),
+     );
+
+     await assertSucceeds(
+       updateDoc(expenseRef(db), {
+         dueDate: null,
+         updatedAt: serverTimestamp(),
+       }),
+     );
+   });
+
+   test('Yetkisiz uye son odeme tarihini degistiremez', async () => {
+     await assertSucceeds(
+       createExpense(userDb('userB')),
+     );
+
+     await assertFails(
+       updateDoc(expenseRef(userDb('userC')), {
+         dueDate,
+         updatedAt: serverTimestamp(),
+       }),
+     );
+   });
+
+   test('Ev disindaki kullanici tarihli gider olusturamaz', async () => {
+     await assertFails(
+       createExpense(userDb('outsider'), {
+         createdBy: 'outsider',
+         dueDate,
+       }),
+     );
+   });
+
+   test('Son odeme tarihi eklenirken harcama tarihi korunur', async () => {
+     const db = userDb('userB');
+
+     await assertSucceeds(createExpense(db));
+
+     const before = await assertSucceeds(
+       getDoc(expenseRef(db)),
+     );
+
+     await assertSucceeds(
+       updateDoc(expenseRef(db), {
+         dueDate,
+         updatedAt: serverTimestamp(),
+       }),
+     );
+
+     const after = await assertSucceeds(
+       getDoc(expenseRef(db)),
+     );
+
+     assert.equal(
+       before.data().expenseDate.toMillis(),
+       after.data().expenseDate.toMillis(),
+     );
+   });
