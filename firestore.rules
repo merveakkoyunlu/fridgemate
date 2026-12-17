@@ -72,6 +72,27 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+    // Kullanıcının push bildirim cihazları.
+    match /users/{userId}/pushDevices/{installationId} {
+
+      allow read, delete: if isSelf(userId);
+
+      allow create, update: if isSelf(userId)
+        && installationId.matches('^[A-Za-z0-9_-]{22}$')
+        && request.resource.data.keys().hasAll([
+          'installationId',
+          'platform',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'installationId',
+          'platform',
+          'updatedAt'
+        ])
+        && request.resource.data.installationId == installationId
+        && request.resource.data.platform == 'android'
+        && request.resource.data.updatedAt == request.time;
+    }
 
     // Ev arkadaşı arama tercihlerinin doğrulanması
     function validSearchPreferences(p) {
