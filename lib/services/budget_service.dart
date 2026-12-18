@@ -107,36 +107,46 @@ class BudgetService {
     final validHouseId = _validateId(houseId);
     final uid = _requireUid();
 
-    final budgetRef = _budget(validHouseId, year, month);
+    try {
+      final budgetRef = _budget(validHouseId, year, month);
 
-    final membership = await _member(
-      validHouseId,
-      uid,
-    ).get(const GetOptions(source: Source.server));
+      final membership = await _member(
+        validHouseId,
+        uid,
+      ).get(const GetOptions(source: Source.server));
 
-    _ensureSameUser(uid);
+      if (_auth.currentUser?.uid != uid) return;
 
-    if (!membership.exists || membership.data() == null) {
-      throw const BudgetServiceException(
-        'Bu evin bütçe bilgilerine erişim yetkiniz yok.',
-      );
-    }
-
-    await for (final snapshot in budgetRef.snapshots(
-      includeMetadataChanges: true,
-    )) {
-      _ensureSameUser(uid);
-
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        continue;
+      if (!membership.exists || membership.data() == null) {
+        throw const BudgetServiceException(
+          'Bu evin bütçe bilgilerine erişim yetkiniz yok.',
+        );
       }
 
-      if (!snapshot.exists) {
-        yield null;
-        continue;
-      }
+      await for (final snapshot in budgetRef.snapshots(
+        includeMetadataChanges: true,
+      )) {
+        if (_auth.currentUser?.uid != uid) return;
 
-      yield MonthlyBudgetModel.fromDocument(snapshot, houseId: validHouseId);
+        if (snapshot.metadata.isFromCache ||
+            snapshot.metadata.hasPendingWrites) {
+          continue;
+        }
+
+        if (!snapshot.exists) {
+          yield null;
+          continue;
+        }
+
+        yield MonthlyBudgetModel.fromDocument(snapshot, houseId: validHouseId);
+      }
+    } on FirebaseException catch (error) {
+      if (_auth.currentUser?.uid != uid &&
+          (error.code == 'permission-denied' ||
+              error.code == 'unauthenticated')) {
+        return;
+      }
+      rethrow;
     }
   }
 

@@ -129,52 +129,64 @@ class UpcomingBillService {
     final validHouseId = _validateId(houseId);
     final uid = _requireUid();
 
-    final membership = await _member(
-      validHouseId,
-      uid,
-    ).get(const GetOptions(source: Source.server));
+    try {
+      final membership = await _member(
+        validHouseId,
+        uid,
+      ).get(const GetOptions(source: Source.server));
 
-    _ensureSameUser(uid);
+      if (_auth.currentUser?.uid != uid) return;
 
-    if (!membership.exists || membership.data() == null) {
-      throw const UpcomingBillServiceException(
-        'Bu evin faturalarına erişim yetkiniz yok.',
-      );
-    }
-
-    await for (final snapshot in _bills(
-      validHouseId,
-    ).snapshots(includeMetadataChanges: true)) {
-      _ensureSameUser(uid);
-
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        continue;
+      if (!membership.exists || membership.data() == null) {
+        throw const UpcomingBillServiceException(
+          'Bu evin faturalarına erişim yetkiniz yok.',
+        );
       }
 
-      final bills = snapshot.docs
-          .map(
-            (document) =>
-                UpcomingBillModel.fromDocument(document, houseId: validHouseId),
-          )
-          .toList();
+      await for (final snapshot in _bills(
+        validHouseId,
+      ).snapshots(includeMetadataChanges: true)) {
+        if (_auth.currentUser?.uid != uid) return;
 
-      bills.sort((first, second) {
-        final dueComparison = first.dueDate.compareTo(second.dueDate);
-
-        if (dueComparison != 0) {
-          return dueComparison;
+        if (snapshot.metadata.isFromCache ||
+            snapshot.metadata.hasPendingWrites) {
+          continue;
         }
 
-        final createdComparison = first.createdAt.compareTo(second.createdAt);
+        final bills = snapshot.docs
+            .map(
+              (document) => UpcomingBillModel.fromDocument(
+                document,
+                houseId: validHouseId,
+              ),
+            )
+            .toList();
 
-        if (createdComparison != 0) {
-          return createdComparison;
-        }
+        bills.sort((first, second) {
+          final dueComparison = first.dueDate.compareTo(second.dueDate);
 
-        return first.id.compareTo(second.id);
-      });
+          if (dueComparison != 0) {
+            return dueComparison;
+          }
 
-      yield List<UpcomingBillModel>.unmodifiable(bills);
+          final createdComparison = first.createdAt.compareTo(second.createdAt);
+
+          if (createdComparison != 0) {
+            return createdComparison;
+          }
+
+          return first.id.compareTo(second.id);
+        });
+
+        yield List<UpcomingBillModel>.unmodifiable(bills);
+      }
+    } on FirebaseException catch (error) {
+      if (_auth.currentUser?.uid != uid &&
+          (error.code == 'permission-denied' ||
+              error.code == 'unauthenticated')) {
+        return;
+      }
+      rethrow;
     }
   }
 

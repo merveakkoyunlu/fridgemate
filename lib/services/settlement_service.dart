@@ -104,46 +104,56 @@ class SettlementService {
     final validHouseId = _validateId(houseId);
     final uid = _requireUid();
 
-    final membership = await _member(
-      validHouseId,
-      uid,
-    ).get(const GetOptions(source: Source.server));
+    try {
+      final membership = await _member(
+        validHouseId,
+        uid,
+      ).get(const GetOptions(source: Source.server));
 
-    _ensureSameUser(uid);
+      if (_auth.currentUser?.uid != uid) return;
 
-    if (!membership.exists) {
-      throw const SettlementServiceException(
-        'Bu evin ödeme kayıtlarına erişim yetkiniz yok.',
-      );
-    }
-
-    await for (final snapshot in _settlements(
-      validHouseId,
-    ).snapshots(includeMetadataChanges: true)) {
-      _ensureSameUser(uid);
-
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        continue;
+      if (!membership.exists) {
+        throw const SettlementServiceException(
+          'Bu evin ödeme kayıtlarına erişim yetkiniz yok.',
+        );
       }
 
-      final settlements = snapshot.docs
-          .map(
-            (document) =>
-                SettlementModel.fromDocument(document, houseId: validHouseId),
-          )
-          .toList();
+      await for (final snapshot in _settlements(
+        validHouseId,
+      ).snapshots(includeMetadataChanges: true)) {
+        if (_auth.currentUser?.uid != uid) return;
 
-      settlements.sort((first, second) {
-        final dateComparison = second.createdAt.compareTo(first.createdAt);
-
-        if (dateComparison != 0) {
-          return dateComparison;
+        if (snapshot.metadata.isFromCache ||
+            snapshot.metadata.hasPendingWrites) {
+          continue;
         }
 
-        return first.id.compareTo(second.id);
-      });
+        final settlements = snapshot.docs
+            .map(
+              (document) =>
+                  SettlementModel.fromDocument(document, houseId: validHouseId),
+            )
+            .toList();
 
-      yield List<SettlementModel>.unmodifiable(settlements);
+        settlements.sort((first, second) {
+          final dateComparison = second.createdAt.compareTo(first.createdAt);
+
+          if (dateComparison != 0) {
+            return dateComparison;
+          }
+
+          return first.id.compareTo(second.id);
+        });
+
+        yield List<SettlementModel>.unmodifiable(settlements);
+      }
+    } on FirebaseException catch (error) {
+      if (_auth.currentUser?.uid != uid &&
+          (error.code == 'permission-denied' ||
+              error.code == 'unauthenticated')) {
+        return;
+      }
+      rethrow;
     }
   }
 
