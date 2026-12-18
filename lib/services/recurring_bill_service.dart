@@ -153,58 +153,68 @@ class RecurringBillService {
     final validHouseId = _validateId(houseId);
     final uid = _requireUid();
 
-    final membership = await _member(
-      validHouseId,
-      uid,
-    ).get(const GetOptions(source: Source.server));
+    try {
+      final membership = await _member(
+        validHouseId,
+        uid,
+      ).get(const GetOptions(source: Source.server));
 
-    _ensureSameUser(uid);
+      if (_auth.currentUser?.uid != uid) return;
 
-    if (!membership.exists || membership.data() == null) {
-      throw const RecurringBillServiceException(
-        'Bu evin fatura şablonlarına erişim yetkiniz yok.',
-      );
-    }
-
-    await for (final snapshot in _templates(
-      validHouseId,
-    ).snapshots(includeMetadataChanges: true)) {
-      _ensureSameUser(uid);
-
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        continue;
+      if (!membership.exists || membership.data() == null) {
+        throw const RecurringBillServiceException(
+          'Bu evin fatura şablonlarına erişim yetkiniz yok.',
+        );
       }
 
-      final templates = snapshot.docs
-          .map(
-            (document) => RecurringBillModel.fromDocument(
-              document,
-              houseId: validHouseId,
-            ),
-          )
-          .toList();
+      await for (final snapshot in _templates(
+        validHouseId,
+      ).snapshots(includeMetadataChanges: true)) {
+        if (_auth.currentUser?.uid != uid) return;
 
-      templates.sort((first, second) {
-        if (first.isActive != second.isActive) {
-          return first.isActive ? -1 : 1;
+        if (snapshot.metadata.isFromCache ||
+            snapshot.metadata.hasPendingWrites) {
+          continue;
         }
 
-        final dayComparison = first.dueDay.compareTo(second.dueDay);
+        final templates = snapshot.docs
+            .map(
+              (document) => RecurringBillModel.fromDocument(
+                document,
+                houseId: validHouseId,
+              ),
+            )
+            .toList();
 
-        if (dayComparison != 0) {
-          return dayComparison;
-        }
+        templates.sort((first, second) {
+          if (first.isActive != second.isActive) {
+            return first.isActive ? -1 : 1;
+          }
 
-        final titleComparison = first.title.compareTo(second.title);
+          final dayComparison = first.dueDay.compareTo(second.dueDay);
 
-        if (titleComparison != 0) {
-          return titleComparison;
-        }
+          if (dayComparison != 0) {
+            return dayComparison;
+          }
 
-        return first.id.compareTo(second.id);
-      });
+          final titleComparison = first.title.compareTo(second.title);
 
-      yield List<RecurringBillModel>.unmodifiable(templates);
+          if (titleComparison != 0) {
+            return titleComparison;
+          }
+
+          return first.id.compareTo(second.id);
+        });
+
+        yield List<RecurringBillModel>.unmodifiable(templates);
+      }
+    } on FirebaseException catch (error) {
+      if (_auth.currentUser?.uid != uid &&
+          (error.code == 'permission-denied' ||
+              error.code == 'unauthenticated')) {
+        return;
+      }
+      rethrow;
     }
   }
 

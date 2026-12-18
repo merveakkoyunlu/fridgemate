@@ -127,52 +127,65 @@ class ExpenseService {
     final validHouseId = _validateId(houseId);
     final uid = _requireUid();
 
-    final membership = await _member(
-      validHouseId,
-      uid,
-    ).get(const GetOptions(source: Source.server));
+    try {
+      final membership = await _member(
+        validHouseId,
+        uid,
+      ).get(const GetOptions(source: Source.server));
 
-    _ensureSameUser(uid);
+      if (_auth.currentUser?.uid != uid) return;
 
-    if (!membership.exists) {
-      throw const ExpenseServiceException(
-        'Bu evin giderlerine erişim yetkiniz yok.',
-      );
-    }
-
-    await for (final snapshot in _expenses(
-      validHouseId,
-    ).snapshots(includeMetadataChanges: true)) {
-      _ensureSameUser(uid);
-
-      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
-        continue;
+      if (!membership.exists) {
+        throw const ExpenseServiceException(
+          'Bu evin giderlerine erişim yetkiniz yok.',
+        );
       }
 
-      final expenses = snapshot.docs
-          .map(
-            (document) =>
-                ExpenseModel.fromDocument(document, houseId: validHouseId),
-          )
-          .toList();
+      await for (final snapshot in _expenses(
+        validHouseId,
+      ).snapshots(includeMetadataChanges: true)) {
+        if (_auth.currentUser?.uid != uid) return;
 
-      expenses.sort((first, second) {
-        final dateComparison = second.expenseDate.compareTo(first.expenseDate);
-
-        if (dateComparison != 0) {
-          return dateComparison;
+        if (snapshot.metadata.isFromCache ||
+            snapshot.metadata.hasPendingWrites) {
+          continue;
         }
 
-        final createdComparison = second.createdAt.compareTo(first.createdAt);
+        final expenses = snapshot.docs
+            .map(
+              (document) =>
+                  ExpenseModel.fromDocument(document, houseId: validHouseId),
+            )
+            .toList();
 
-        if (createdComparison != 0) {
-          return createdComparison;
-        }
+        expenses.sort((first, second) {
+          final dateComparison = second.expenseDate.compareTo(
+            first.expenseDate,
+          );
 
-        return first.id.compareTo(second.id);
-      });
+          if (dateComparison != 0) {
+            return dateComparison;
+          }
 
-      yield List<ExpenseModel>.unmodifiable(expenses);
+          final createdComparison = second.createdAt.compareTo(first.createdAt);
+
+          if (createdComparison != 0) {
+            return createdComparison;
+          }
+
+          return first.id.compareTo(second.id);
+        });
+
+        yield List<ExpenseModel>.unmodifiable(expenses);
+      }
+    } on FirebaseException catch (error) {
+      if (_auth.currentUser?.uid != uid &&
+          (error.code == 'permission-denied' ||
+              error.code == 'unauthenticated')) {
+        return;
+      }
+
+      rethrow;
     }
   }
 
