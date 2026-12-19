@@ -7,6 +7,8 @@ import '../models/task_model.dart';
 import '../models/roommate_request.dart';
 import '../models/roommate_message.dart';
 import '../models/upcoming_bill_model.dart';
+import '../algorithms/expense_reminder.dart';
+import '../models/expense_model.dart';
 
 class NotificationService {
   final FirebaseFirestore _firestore;
@@ -298,12 +300,38 @@ class NotificationService {
     return List<AppNotification>.unmodifiable(notifications);
   }
 
+  static List<AppNotification> buildExpenseNotifications({
+    required Iterable<ExpenseModel> expenses,
+    required String userId,
+    required DateTime referenceTime,
+  }) {
+    final reminders = ExpenseReminderCalculator.generate(
+      currentUserId: userId,
+      expenses: expenses,
+      now: referenceTime,
+    );
+
+    final notifications = reminders.map((reminder) {
+      return AppNotification(
+        id: reminder.id,
+        type: AppNotificationType.billReminder,
+        title: reminder.title,
+        message: reminder.message,
+        createdAt: reminder.triggeredAt,
+        relatedId: reminder.expense.id,
+      );
+    });
+
+    return List<AppNotification>.unmodifiable(notifications);
+  }
+
   // Bütün bildirimleri birleştirir ve sıralar.
   static List<AppNotification> mergeNotifications({
     required List<AppNotification> taskNotifications,
     required List<AppNotification> requestNotifications,
     required List<AppNotification> messageNotifications,
     List<AppNotification> billNotifications = const [],
+    List<AppNotification> expenseNotifications = const [],
   }) {
     final uniqueNotifications = <String, AppNotification>{};
 
@@ -312,6 +340,7 @@ class NotificationService {
       ...requestNotifications,
       ...messageNotifications,
       ...billNotifications,
+      ...expenseNotifications,
     ];
 
     for (final notification in allNotifications) {
