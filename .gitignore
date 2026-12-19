@@ -48,3 +48,6 @@ app.*.map.json
 /functions/node_modules/
 /firebase.json.bak
 **/fridgemate-key.json
+
+# Node dependencies
+scripts/node_modules/

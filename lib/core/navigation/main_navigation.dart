@@ -7,6 +7,14 @@ class MainNavigation extends StatefulWidget {
   final Widget expensesScreen;
   final Widget roommateScreen;
 
+  // Görevler sekmesine geçiş yap.
+  static void openTasks(BuildContext context) {
+    final state =
+    context.findAncestorStateOfType<_MainNavigationState>();
+
+    state?._onDestinationSelected(1);
+  }
+
   const MainNavigation({
     super.key,
     required this.homeScreen,

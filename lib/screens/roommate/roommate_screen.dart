@@ -11,6 +11,20 @@ import 'roommate_requests_screen.dart';
 import 'roommate_search_screen.dart';
 import 'roommate_inbox_screen.dart';
 
+
+class AppColors {
+  static const Color primary = Color(0xFF7057C5);
+  static const Color softLavender = Color(0xFFF0ECFC);
+  static const Color lightBlue = Color(0xFFEAF1FC);
+
+  static const Color textPrimary = Color(0xFF292638);
+  static const Color textSecondary = Color(0xFF777485);
+
+  static const Color border = Color(0xFFE8E5EF);
+
+  static const Color success = Color(0xFF269B78);
+  static const Color error = Color(0xFFE05252);
+}
 class RoommateScreen extends StatefulWidget {
   const RoommateScreen({super.key});
 
@@ -291,121 +305,153 @@ class _RoommateScreenState extends State<RoommateScreen> {
     );
   }
 
+  Widget _buildActionCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color iconColor,
+    required Color iconBackground,
+    required VoidCallback? onTap,
+  }) {
+    return Expanded(
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: 16,
+              horizontal: 6,
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: iconBackground,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: iconColor,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // Arama tercihleri kartı
   Widget _buildSearchPreferencesCard() {
     final preferences = _searchPreferences;
     final isBusy = _isSaving || _isChangingVisibility;
 
-    return Material(
-      color: Colors.teal.shade50,
-      borderRadius: BorderRadius.circular(16),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ListTile(
             enabled: !isBusy,
             onTap: isBusy ? null : _openSearchPreferences,
-
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 8,
-            ),
-
+            contentPadding: const EdgeInsets.all(16),
             leading: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.teal.shade100,
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.softLavender,
+                borderRadius: BorderRadius.circular(14),
               ),
               child: const Icon(
                 Icons.location_on_outlined,
-                color: Colors.teal,
-                size: 26,
+                color: AppColors.primary,
               ),
             ),
-
             title: const Text(
               'Arama tercihlerim',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
-              ),
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
-
             subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 7),
               child: Text(
                 preferences == null
-                    ? (_searchDraft == null
                     ? 'Konum, bütçe ve ev durumunu belirle'
-                    : 'Tercihlerimi düzenle')
                     : '${TurkeyLocations.cities[preferences.cityCode] ?? preferences.cityCode.toString()}, '
                     '${preferences.district ?? 'Tüm ilçeler'}\n'
-                    '${preferences.minBudget} - '
-                    '${preferences.maxBudget} TL / ay (kişi başı)\n'
+                    '${preferences.minBudget} - ${preferences.maxBudget} TL / ay (kişi başı)\n'
                     '${preferences.housingStatus == HousingStatus.hasHome
                     ? 'Evim var, ev arkadaşı arıyorum.'
                     : 'Ev ve ev arkadaşı arıyorum.'}',
                 style: const TextStyle(
-                  color: Colors.black54,
-                  fontSize: 13,
-                  height: 1.5,
+                  fontSize: 12,
+                  height: 1.6,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ),
-
             trailing: const Icon(
               Icons.chevron_right,
-              color: Colors.teal,
+              color: AppColors.primary,
             ),
           ),
-
-          // Veri paylaşımı bilgilendirmesi
-          const Divider(
-            height: 1,
-            indent: 16,
-            endIndent: 16,
-          ),
-
+          const Divider(height: 1, indent: 16, endIndent: 16),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Text(
-              _isPublished
-                  ? 'Profilin eşleşmeye açık. Arama tercihlerin '
-                  'diğer kayıtlı kullanıcılarla paylaşılır.'
-                  : 'Arama tercihlerin, eşleşmeye katıldığında '
-                  'diğer kayıtlı kullanıcılarla paylaşılır.',
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.black54,
-              ),
-            ),
-          ),
-
-          // Kaydetme başarısız olduğunda
-          if (_searchDraft != null && !_isSaving)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Kaydedilmemiş arama tercihlerin var.',
-                    style: TextStyle(
-                      color: Colors.black87,
-                      fontSize: 13,
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _isPublished
+                        ? 'Profilin eşleşmeye açık. Arama tercihlerin diğer kullanıcılarla paylaşılır.'
+                        : 'Arama tercihlerin eşleşmeye katıldığında paylaşılır.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-
-                  TextButton(
-                    onPressed: isBusy
-                        ? null
-                        : () => _saveSearchPreferences(_searchDraft!),
-                    child: const Text('Tekrar Dene'),
-                  ),
-                ],
-              ),
+                ),
+              ],
+            ),
+          ),
+          if (_searchDraft != null && !_isSaving)
+            TextButton(
+              onPressed: isBusy
+                  ? null
+                  : () => _saveSearchPreferences(_searchDraft!),
+              child: const Text('Tercihleri Tekrar Kaydet'),
             ),
         ],
       ),
@@ -421,187 +467,164 @@ class _RoommateScreenState extends State<RoommateScreen> {
         'şehir, ilçe, kira bütçen ve ev arama durumun '
         'diğer kayıtlı kullanıcılarla paylaşılır.';
 
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  _isPublished
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  color: Colors.teal,
-                  size: 26,
-                ),
-
-                const SizedBox(width: 10),
-
-                const Expanded(
-                  child: Text(
-                    'Eşleşme durumum',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _isPublished
-                        ? Colors.teal
-                        : Colors.grey,
-                  ),
-                ),
-
-                const SizedBox(width: 6),
-
-                Text(
-                  _isPublished ? 'Aktif' : 'Pasif',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.visibility_outlined,
+                color: AppColors.primary,
+                size: 23,
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Eşleşme durumum',
                   style: TextStyle(
-                    fontWeight: FontWeight.w500,
-                    color: _isPublished
-                        ? Colors.teal
-                        : Colors.grey,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              ],
-            ),
-
-            // Eksik tercihler varsa göster.
-            if (!_canPublish) ...[
-              const SizedBox(height: 12),
-
-              const Text(
-                'Yaşam ve arama tercihlerini tamamlayıp kaydet.',
-                style: TextStyle(fontSize: 12),
+              ),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _isPublished
+                      ? AppColors.success
+                      : Colors.grey,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                _isPublished ? 'Aktif' : 'Pasif',
+                style: TextStyle(
+                  color: _isPublished
+                      ? AppColors.success
+                      : Colors.grey,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
-
+          ),
+          if (!_canPublish && !_isPublished) ...[
             const SizedBox(height: 12),
-
-            if (_isPublished)
-              OutlinedButton(
-                onPressed: isBusy ? null : _togglePublication,
-                child: Text(
-                  _isChangingVisibility
-                      ? 'İşlem yapılıyor...'
-                      : 'Eşleşmeden Ayrıl',
-                ),
-              )
-            else
-              ElevatedButton(
-                onPressed: isBusy || !_canPublish
-                    ? null
-                    : () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: const Text('Eşleşmeye Katıl'),
-                      content: const Text(sharingInfo),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(
-                            dialogContext,
-                            false,
-                          ),
-                          child: const Text('Vazgeç'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(
-                            dialogContext,
-                            true,
-                          ),
-                          child: const Text('Katıl'),
-                        ),
-                      ],
-                    ),
-                  );
-
-                  if (!mounted || confirmed != true) return;
-
-                  if (_isSaving ||
-                      _isChangingVisibility ||
-                      _isPublished ||
-                      !_canPublish) {
-                    return;
-                  }
-
-                  await _togglePublication();
-                },
-                child: Text(
-                  _isChangingVisibility
-                      ? 'İşlem yapılıyor...'
-                      : 'Eşleşmeye Katıl',
-                ),
+            const Text(
+              'Eşleşmeye katılmak için yaşam ve arama tercihlerini tamamla.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
-
-            TextButton.icon(
-              onPressed: () {
-                showDialog<void>(
+            ),
+          ],
+          const SizedBox(height: 16),
+          if (_isPublished)
+            OutlinedButton(
+              onPressed: isBusy ? null : _togglePublication,
+              child: Text(
+                _isChangingVisibility
+                    ? 'İşlem yapılıyor...'
+                    : 'Eşleşmeden Ayrıl',
+              ),
+            )
+          else
+            ElevatedButton(
+              onPressed: isBusy || !_canPublish
+                  ? null
+                  : () async {
+                final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (dialogContext) => AlertDialog(
-                    title: const Text('Paylaşılan profil bilgileri'),
+                    title: const Text('Eşleşmeye Katıl'),
                     content: const Text(sharingInfo),
                     actions: [
                       TextButton(
-                        onPressed: () => Navigator.pop(dialogContext),
-                        child: const Text('Kapat'),
+                        onPressed: () => Navigator.pop(
+                          dialogContext,
+                          false,
+                        ),
+                        child: const Text('Vazgeç'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(
+                          dialogContext,
+                          true,
+                        ),
+                        child: const Text('Katıl'),
                       ),
                     ],
                   ),
                 );
+
+                if (!mounted || confirmed != true) return;
+
+                await _togglePublication();
               },
-              icon: const Icon(
-                Icons.info_outline,
-                size: 16,
-              ),
-              label: const Text(
-                'Paylaşılan profil bilgileri',
-                style: TextStyle(fontSize: 12),
+              child: Text(
+                _isChangingVisibility
+                    ? 'İşlem yapılıyor...'
+                    : 'Eşleşmeye Katıl',
               ),
             ),
-          ],
-        ),
+          TextButton.icon(
+            onPressed: () {
+              showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Paylaşılan profil bilgileri'),
+                  content: const Text(sharingInfo),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Kapat'),
+                    ),
+                  ],
+                ),
+              );
+            },
+            icon: const Icon(Icons.info_outline, size: 16),
+            label: const Text('Paylaşılan profil bilgileri'),
+          ),
+        ],
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final isBusy = _isSaving || _isChangingVisibility;
 
-    // Yükleme ekranı
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
     }
 
-    // Hata ekranı
     if (_hasError) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-
           children: [
-            const Icon(Icons.error_outline, size: 48),
-
+            const Icon(
+              Icons.error_outline,
+              size: 48,
+              color: AppColors.error,
+            ),
             const SizedBox(height: 12),
-
             const Text('Tercihler yüklenemedi.'),
-
             TextButton(
               onPressed: _loadPreferences,
               child: const Text('Tekrar Dene'),
             ),
-
             TextButton(
               onPressed: _openRequests,
               child: const Text('Tanışma İsteklerim'),
@@ -611,221 +634,276 @@ class _RoommateScreenState extends State<RoommateScreen> {
       );
     }
 
-    // Ana ev arkadaşı ekranı
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-
           children: [
+            // Başlık
             Row(
               children: [
                 const Expanded(
                   child: Text(
                     'Ev Arkadaşı Bul',
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: 25,
                       fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
-                IconButton(
-                  onPressed: _openInbox,
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  tooltip: 'Mesajlar',
-                ),
               ],
             ),
+
             const SizedBox(height: 16),
-          // Eşleşmeler ve tanışma istekleri
+
+            // Karşılama alanı
+            Container(
+              height: 125,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFFDCD2FA),
+                    Color(0xFFE1EAFE),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -12,
+                    top: -30,
+                    child: Icon(
+                      Icons.home_work_outlined,
+                      size: 120,
+                      color: AppColors.primary.withOpacity(0.13),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Birlikte yaşamak güzel.',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF40346F),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      const Text(
+                        'Sana uyum sağlayan ev arkadaşını keşfet.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: 9,
+                            color: _isPublished
+                                ? AppColors.success
+                                : Colors.grey,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _isPublished
+                                ? 'Profilin aktif'
+                                : 'Profilin henüz aktif değil',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // Üç ana erişim kartı
             Row(
               children: [
-                Expanded(
-                  child: Material(
-                    color: Colors.teal.shade50,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: isBusy || !_isPublished || !_canPublish
-                          ? null
-                          : _openResults,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 8,
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.people_outline,
-                              size: 26,
-                              color: isBusy || !_isPublished || !_canPublish
-                                  ? Colors.grey
-                                  : Colors.teal,
-                            ),
-
-                            const SizedBox(height: 8),
-
-                            Text(
-                              'Eşleşmeler',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: isBusy || !_isPublished || !_canPublish
-                                    ? Colors.grey
-                                    : Colors.teal,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                _buildActionCard(
+                  icon: Icons.people_outline,
+                  title: 'Eşleşmeler',
+                  subtitle: 'Uyumlu kişileri keşfet',
+                  iconColor: AppColors.primary,
+                  iconBackground: AppColors.softLavender,
+                  onTap: isBusy || !_isPublished || !_canPublish
+                      ? null
+                      : _openResults,
                 ),
-
-                const SizedBox(width: 12),
-
-                Expanded(
-                  child: Material(
-                    color: Colors.teal.shade50,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: isBusy ? null : _openRequests,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 8,
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.mail_outline,
-                              size: 26,
-                              color: isBusy ? Colors.grey : Colors.teal,
-                            ),
-
-                            const SizedBox(height: 8),
-
-                            Text(
-                              'İstekler',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: isBusy ? Colors.grey : Colors.teal,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                const SizedBox(width: 10),
+                _buildActionCard(
+                  icon: Icons.mail_outline,
+                  title: 'İstekler',
+                  subtitle: 'Tanışma isteklerin',
+                  iconColor: const Color(0xFF557BC0),
+                  iconBackground: AppColors.lightBlue,
+                  onTap: isBusy ? null : _openRequests,
+                ),
+                const SizedBox(width: 10),
+                _buildActionCard(
+                  icon: Icons.forum_outlined,
+                  title: 'Mesajlar',
+                  subtitle: 'Sohbetlerini görüntüle',
+                  iconColor: AppColors.primary,
+                  iconBackground: AppColors.softLavender,
+                  onTap: isBusy ? null : _openInbox,
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-          // Yaşam alışkanlığı anketi kartı
-            Material(
-              color: Colors.teal.shade50,
-              borderRadius: BorderRadius.circular(16),
+
+            const SizedBox(height: 24),
+
+            // Tercihler başlığı
+            const Text(
+              'Tercihlerim',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Yaşam tercihleri
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+              ),
               child: ListTile(
                 enabled: !isBusy,
                 onTap: isBusy ? null : _openQuestionnaire,
-
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-
+                contentPadding: const EdgeInsets.all(14),
                 leading: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.teal.shade100,
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.softLavender,
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: const Icon(
                     Icons.assignment_outlined,
-                    color: Colors.teal,
-                    size: 26,
+                    color: AppColors.primary,
                   ),
                 ),
-
                 title: const Text(
                   'Yaşam tercihlerim',
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 subtitle: Text(
-                  _preferences.isComplete || _draft != null
+                  _preferences.isComplete && _draft == null
                       ? 'Tercihlerimi düzenle'
                       : 'Uyum profilimi oluştur',
-                  style: const TextStyle(
-                    color: Colors.black54,
-                  ),
+                  style: const TextStyle(fontSize: 12),
                 ),
-
                 trailing: _isSaving
                     ? const SizedBox(
-                  width: 22,
-                  height: 22,
+                  width: 20,
+                  height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                   ),
                 )
                     : const Icon(
                   Icons.chevron_right,
-                  color: Colors.teal,
+                  color: AppColors.primary,
                 ),
               ),
             ),
-            const SizedBox(height: 16),
 
-            // Yaşam alışkanlıkları tamamlandıysa
-            if (_preferences.isComplete && _draft == null)
-              const Card(
-                child: ListTile(
-                  leading: Icon(Icons.check_circle_outline, color: Colors.teal),
-
-                  title: Text('Uyum profilin hazır'),
-
-                  subtitle: Text('Yaşam tercihlerin kaydedildi.'),
-                ),
-              ),
-
-            // Yaşam tercihleri kaydedilemediyse
-            if (_draft != null && !_isSaving)
+            // Kaydedilmemiş yaşam tercihleri
+            if (_draft != null && !_isSaving) ...[
+              const SizedBox(height: 10),
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.error_outline),
-
-                  title: const Text('Kaydedilmemiş tercihler var.'),
-
+                  leading: const Icon(
+                    Icons.error_outline,
+                    color: AppColors.error,
+                  ),
+                  title: const Text(
+                    'Kaydedilmemiş tercihler var.',
+                  ),
                   trailing: TextButton(
-                    onPressed: isBusy ? null : () => _savePreferences(_draft!),
-
+                    onPressed: isBusy
+                        ? null
+                        : () => _savePreferences(_draft!),
                     child: const Text('Tekrar Dene'),
                   ),
                 ),
               ),
+            ],
 
-            const SizedBox(height: 16),
+            // Uyum profilinin hazır olduğunu göster
+            if (_preferences.isComplete && _draft == null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle_outline,
+                      color: AppColors.success,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Uyum profilin hazır',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Yaşam tercihlerin kaydedildi.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
-            // YENİ: Arama tercihleri kartı
+            const SizedBox(height: 20),
+
+            // Arama tercihleri
             _buildSearchPreferencesCard(),
 
             const SizedBox(height: 16),
 
-            // Eşleşmeye katılma kartı
+            // Eşleşme durumu
             _buildPublicationCard(),
-
-            // Bilgilendirme bölümü
-
           ],
         ),
       ),

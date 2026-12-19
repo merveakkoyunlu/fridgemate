@@ -10,7 +10,6 @@ import '../../models/house_model.dart';
 import '../../models/house_member_model.dart';
 import '../../models/task_model.dart';
 
-import '../../services/auth_service.dart';
 import '../../services/user_service.dart';
 import '../../services/house_service.dart';
 import '../../services/task_service.dart';
@@ -19,7 +18,7 @@ import '../../algorithms/weekly_workload.dart';
 
 import '../../widgets/app_card.dart';
 import '../../widgets/section_header.dart';
-
+import '../../core/navigation/main_navigation.dart';
 import '../house/house_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../widgets/notification_bell.dart';
@@ -93,20 +92,28 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
   // Kullanıcıyı ismiyle karşıla.
+  // Kullanıcıyı ismiyle karşıla.
   Widget _buildWelcome(UserModel user) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Merhaba, ${user.firstName}!',
-          style: Theme.of(context).textTheme.headlineLarge,
+          'Merhaba, ${user.firstName}! 👋',
+          style: const TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
         ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
 
         const Text(
-          'Birlikte yaşamı kolaylaştıralım.',
-          style: TextStyle(color: AppColors.textSecondary),
+          'Bugün evinde neler oluyor?',
+          style: TextStyle(
+            fontSize: 14,
+            color: AppColors.textSecondary,
+          ),
         ),
       ],
     );
@@ -214,13 +221,41 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FridgeMate'),
-        centerTitle: true,
+        centerTitle: false,
+        titleSpacing: 16,
+        toolbarHeight: 64,
+
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/icons/icon.png',
+                width: 34,
+                height: 34,
+                fit: BoxFit.cover,
+              ),
+            ),
+
+            const SizedBox(width: 8),
+
+            const Flexible(
+              child: Text(
+                'FridgeMate',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
 
         actions: [
           IconButton(
@@ -232,52 +267,32 @@ class _HomeScreenState extends State<HomeScreen> {
           widget.notificationBell,
 
           IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Çıkış Yap',
-            onPressed: () async {
-              await AuthService().logout();
-            },
+            tooltip: 'Profilim',
+            onPressed: _openProfileScreen,
+            icon: const CircleAvatar(
+              radius: 18,
+              backgroundColor: AppColors.lightLavender,
+              child: Icon(
+                Icons.person_outline,
+                color: AppColors.primary,
+                size: 22,
+              ),
+            ),
           ),
+
+          const SizedBox(width: 8),
         ],
       ),
 
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-
-            children: [
-              _buildDashboard(),
-
-              const SizedBox(height: 24),
-
-              const SectionHeader(title: 'Hızlı Erişim'),
-
-              const SizedBox(height: 8),
-
-              _QuickAccessCard(
-                title: 'Ortak Evim',
-                description: 'Ev ve üye yönetimi',
-                icon: Icons.home_work_outlined,
-                onTap: _openHouseScreen,
-              ),
-
-              _QuickAccessCard(
-                title: 'Profilim',
-                description: 'Kişisel bilgiler ve tercihler',
-                icon: Icons.person_outline,
-                onTap: _openProfileScreen,
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: _buildDashboard(),
         ),
       ),
     );
   }
 }
-
 // =========================================
 // ORTAK EV YÖNETİM PANELİ
 // =========================================
@@ -338,10 +353,17 @@ class _HouseDashboardState extends State<_HouseDashboard> {
   String _formatDate(DateTime date) {
     final local = date.toLocal();
 
-    final day = local.day.toString().padLeft(2, '0');
-    final month = local.month.toString().padLeft(2, '0');
+    const months = [
+      'Oca', 'Şub', 'Mar', 'Nis',
+      'May', 'Haz', 'Tem', 'Ağu',
+      'Eyl', 'Eki', 'Kas', 'Ara',
+    ];
 
-    return '$day.$month.${local.year}';
+    final formatted = '${local.day} ${months[local.month - 1]}';
+
+    return local.year == DateTime.now().year
+        ? formatted
+        : '$formatted ${local.year}';
   }
 
   // Ortak ev bilgileri.
@@ -361,55 +383,90 @@ class _HouseDashboardState extends State<_HouseDashboard> {
         return AppCard(
           backgroundColor: AppColors.lightLavender,
           showBorder: false,
-          padding: const EdgeInsets.all(20),
+          borderRadius: 18,
+          padding: const EdgeInsets.all(16),
           onTap: widget.onOpenHouse,
 
           child: Row(
             children: [
-              const Icon(
-                Icons.home_work_outlined,
-                color: AppColors.primary,
-                size: 42,
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: AppColors.softLavender,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.home_work_outlined,
+                  color: AppColors.primary,
+                  size: 30,
+                ),
               ),
 
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
 
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-
                   children: [
                     const Text(
                       'Ortak Evim',
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
 
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 3),
 
                     Text(
                       houseName,
-                      style: Theme.of(context).textTheme.titleLarge,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
 
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
 
-                    Text(
-                      members == null
-                          ? 'Üye bilgisi bekleniyor...'
-                          : '${members.length} ev üyesi',
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.people_outline,
+                          size: 16,
+                          color: AppColors.textSecondary,
+                        ),
+
+                        const SizedBox(width: 5),
+
+                        Expanded(
+                          child: Text(
+                            members == null
+                                ? 'Üyeler yükleniyor...'
+                                : '${members.length} ev üyesi',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
 
-              const Icon(Icons.chevron_right, color: AppColors.primary),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.primary,
+              ),
             ],
           ),
         );
       },
     );
   }
-
   // Görev sayılarını hesapla.
   Widget _buildTaskSummary(List<TaskModel> tasks) {
     final now = DateTime.now();
@@ -432,7 +489,7 @@ class _HouseDashboardState extends State<_HouseDashboard> {
       children: [
         const SectionHeader(title: 'Görev Özeti'),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
 
         Row(
           children: [
@@ -442,6 +499,7 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                 value: pending.toString(),
                 icon: Icons.assignment_outlined,
                 color: AppColors.primary,
+                backgroundColor: AppColors.softLavender,
               ),
             ),
 
@@ -452,7 +510,8 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                 title: 'Tamamlanan',
                 value: completed.toString(),
                 icon: Icons.check_circle_outline,
-                color: Colors.green,
+                color: AppColors.success,
+                backgroundColor: AppColors.successLight,
               ),
             ),
           ],
@@ -467,7 +526,8 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                 title: 'Bana Atanan',
                 value: assignedToMe.toString(),
                 icon: Icons.person_outline,
-                color: AppColors.primary,
+                color: AppColors.info,
+                backgroundColor: AppColors.infoLight,
               ),
             ),
 
@@ -478,7 +538,8 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                 title: 'Geciken',
                 value: overdue.toString(),
                 icon: Icons.schedule,
-                color: Colors.red,
+                color: AppColors.error,
+                backgroundColor: AppColors.errorLight,
               ),
             ),
           ],
@@ -489,16 +550,18 @@ class _HouseDashboardState extends State<_HouseDashboard> {
 
   // Son teslim tarihi en yakın üç görev.
   Widget _buildUpcomingTasks(
-    List<TaskModel> tasks,
-    List<HouseMemberModel>? members,
-  ) {
+      List<TaskModel> tasks,
+      List<HouseMemberModel>? members,
+      ) {
     final now = DateTime.now();
 
     final upcoming = tasks
         .where((task) => task.isPending && !task.dueDate.isBefore(now))
         .toList();
 
-    upcoming.sort((first, second) => first.dueDate.compareTo(second.dueDate));
+    upcoming.sort(
+          (first, second) => first.dueDate.compareTo(second.dueDate),
+    );
 
     final memberNames = <String, String>{
       for (final member in members ?? <HouseMemberModel>[])
@@ -509,9 +572,13 @@ class _HouseDashboardState extends State<_HouseDashboard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
 
       children: [
-        const SectionHeader(title: 'Yaklaşan Görevler'),
+        SectionHeader(
+          title: 'Yaklaşan Görevler',
+          actionText: 'Tümünü gör',
+          onAction: () => MainNavigation.openTasks(context),
+        ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
 
         if (upcoming.isEmpty)
           const AppCard(
@@ -523,11 +590,23 @@ class _HouseDashboardState extends State<_HouseDashboard> {
         else
           for (final task in upcoming.take(3))
             AppCard(
+              borderRadius: 16,
+              padding: const EdgeInsets.all(12),
+
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.calendar_today_outlined,
-                    color: AppColors.primary,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.softLavender,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.calendar_today_outlined,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
                   ),
 
                   const SizedBox(width: 12),
@@ -539,10 +618,14 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                       children: [
                         Text(
                           task.title,
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
 
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 5),
 
                         Text(
                           task.assignedTo == null
@@ -550,6 +633,7 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                               : memberNames[task.assignedTo] ?? 'Ev üyesi',
 
                           style: const TextStyle(
+                            fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -559,9 +643,23 @@ class _HouseDashboardState extends State<_HouseDashboard> {
 
                   const SizedBox(width: 8),
 
-                  Text(
-                    _formatDate(task.dueDate),
-                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.softLavender,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _formatDate(task.dueDate),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -572,9 +670,9 @@ class _HouseDashboardState extends State<_HouseDashboard> {
 
   // Mevcut haftalık iş yükü algoritmasını kullan.
   Widget _buildWeeklyWorkload(
-    List<HouseMemberModel> members,
-    List<TaskModel> tasks,
-  ) {
+      List<HouseMemberModel> members,
+      List<TaskModel> tasks,
+      ) {
     final workloads = WeeklyWorkloadCalculator.calculate(
       houseId: widget.houseId,
       members: members,
@@ -596,88 +694,115 @@ class _HouseDashboardState extends State<_HouseDashboard> {
       children: [
         const SectionHeader(title: 'Haftalık İş Yükü'),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
 
         AppCard(
-          padding: const EdgeInsets.all(20),
+          borderRadius: 16,
+          padding: const EdgeInsets.all(16),
 
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
 
             children: [
               const Text(
-                'Bu haftanın bekleyen ve tamamlanan '
-                'görev ağırlıkları.',
-                style: TextStyle(color: AppColors.textSecondary),
+                'Ev üyelerinin bu haftaki görev ağırlıkları.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
               if (maxWeight == 0)
                 const Padding(
-                  padding: EdgeInsets.only(bottom: 16),
-
+                  padding: EdgeInsets.only(bottom: 12),
                   child: Text('Bu hafta henüz iş yükü oluşmadı.'),
                 ),
 
               for (final member in members)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
+                  padding: const EdgeInsets.only(bottom: 14),
 
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
 
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              member.displayName,
-
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: AppColors.softLavender,
+                        child: Text(
+                          member.displayName.trim().isEmpty
+                              ? '?'
+                              : member.displayName.trim()[0].toUpperCase(),
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
                           ),
-
-                          Text(
-                            '${workloads[member.userId]?.totalWeight ?? 0} puan',
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-
-                        child: LinearProgressIndicator(
-                          minHeight: 9,
-
-                          backgroundColor: AppColors.lightLavender,
-
-                          valueColor: const AlwaysStoppedAnimation(
-                            AppColors.primary,
-                          ),
-
-                          value: maxWeight == 0
-                              ? 0.0
-                              : (workloads[member.userId]?.totalWeight ?? 0) /
-                                    maxWeight,
                         ),
                       ),
 
-                      const SizedBox(height: 6),
+                      const SizedBox(width: 12),
 
-                      Text(
-                        'Bekleyen: '
-                        '${workloads[member.userId]?.pendingWeight ?? 0}'
-                        '  •  Tamamlanan: '
-                        '${workloads[member.userId]?.completedWeight ?? 0}',
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
 
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    member.displayName,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+
+                                Text(
+                                  '${workloads[member.userId]?.totalWeight ?? 0} puan',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 7),
+
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                minHeight: 6,
+                                backgroundColor: AppColors.softLavender,
+                                valueColor: const AlwaysStoppedAnimation(
+                                  AppColors.primary,
+                                ),
+                                value: maxWeight == 0
+                                    ? 0.0
+                                    : (workloads[member.userId]?.totalWeight ?? 0) /
+                                    maxWeight,
+                              ),
+                            ),
+
+                            const SizedBox(height: 5),
+
+                            Text(
+                              'Bekleyen: '
+                                  '${workloads[member.userId]?.pendingWeight ?? 0}'
+                                  '  •  Tamamlanan: '
+                                  '${workloads[member.userId]?.completedWeight ?? 0}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -766,111 +891,69 @@ class _SummaryCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color color;
+  final Color backgroundColor;
 
   const _SummaryCard({
     required this.title,
     required this.value,
     required this.icon,
     required this.color,
+    required this.backgroundColor,
   });
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
       margin: EdgeInsets.zero,
-      padding: const EdgeInsets.all(16),
-
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-
-        children: [
-          Icon(icon, color: color, size: 26),
-
-          const SizedBox(height: 12),
-
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-
-          const SizedBox(height: 4),
-
-          Text(title, style: const TextStyle(color: AppColors.textSecondary)),
-        ],
-      ),
-    );
-  }
-}
-
-// =========================================
-// HIZLI ERİŞİM KARTI
-// =========================================
-
-class _QuickAccessCard extends StatelessWidget {
-  final String title;
-  final String description;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _QuickAccessCard({
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return AppCard(
-      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      borderRadius: 16,
 
       child: Row(
         children: [
           Container(
-            width: 48,
-            height: 48,
-
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: AppColors.softLavender,
-              borderRadius: BorderRadius.circular(12),
+              color: backgroundColor,
+              shape: BoxShape.circle,
             ),
-
-            child: Icon(icon, size: 26, color: AppColors.primary),
+            child: Icon(
+              icon,
+              color: color,
+              size: 23,
+            ),
           ),
 
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
 
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
-                Text(title, style: theme.textTheme.titleMedium),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
 
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
 
                 Text(
-                  description,
-
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(width: 8),
-
-          const Icon(Icons.chevron_right, color: AppColors.primary),
         ],
       ),
     );
   }
 }
+
