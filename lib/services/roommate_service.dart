@@ -207,16 +207,20 @@ class RoommateService {
       );
 
       final firstName = data['firstName'];
+      final lastName = data['lastName'];
 
       if (firstName is! String ||
-          firstName.trim().isEmpty) {
-        throw StateError('Kullanıcı adı bulunamadı.');
+          firstName.trim().isEmpty ||
+          lastName is! String ||
+          lastName.trim().isEmpty) {
+        throw StateError('Kullanıcı adı veya soyadı bulunamadı.');
       }
 
+      final displayName = '${firstName.trim()} ${lastName.trim()}';
       // Eşleşmeye açık profil
       transaction.set(profileRef, {
         'uid': uid,
-        'displayName': firstName.trim(),
+        'displayName': displayName,
         'preferences': preferences.toMap(),
         'searchPreferences': searchPreferences.toMap(),
         'updatedAt': FieldValue.serverTimestamp(),

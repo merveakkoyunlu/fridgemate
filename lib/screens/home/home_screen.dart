@@ -23,7 +23,7 @@ import '../../widgets/section_header.dart';
 import '../house/house_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../widgets/notification_bell.dart';
-
+import '../roommate/roommate_inbox_screen.dart';
 class HomeScreen extends StatefulWidget {
   final Widget houseScreen;
   final Widget profileScreen;
@@ -84,7 +84,14 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
     ).push(MaterialPageRoute<void>(builder: (context) => widget.profileScreen));
   }
-
+  // Mesaj kutusunu aç.
+    void _openInboxScreen() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => const RoommateInboxScreen(),
+        ),
+      );
+    }
   // Kullanıcıyı ismiyle karşıla.
   Widget _buildWelcome(UserModel user) {
     return Column(
@@ -216,12 +223,17 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
 
         actions: [
+          IconButton(
+            icon: const Icon(Icons.chat_bubble_outline),
+            tooltip: 'Mesajlar',
+            onPressed: _openInboxScreen,
+          ),
+
           widget.notificationBell,
 
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Çıkış Yap',
-
             onPressed: () async {
               await AuthService().logout();
             },
