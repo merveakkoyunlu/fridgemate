@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/house_member_model.dart';
@@ -7,21 +6,10 @@ import '../../models/task_model.dart';
 import 'task_card.dart';
 
 // Görev filtreleri.
-enum _TaskFilter {
-  all,
-  mine,
-  pending,
-  overdue,
-  unassigned,
-  completed,
-}
+enum _TaskFilter { all, mine, pending, overdue, unassigned, completed }
 
 // Görev sıralama seçenekleri.
-enum _TaskSort {
-  dueDate,
-  newest,
-  priority,
-}
+enum _TaskSort { dueDate, newest, priority }
 
 class TaskListView extends StatefulWidget {
   final List<TaskModel> tasks;
@@ -63,8 +51,7 @@ class _TaskListViewState extends State<TaskListView> {
   _TaskFilter _selectedFilter = _TaskFilter.all;
   _TaskSort _selectedSort = _TaskSort.dueDate;
 
-  final TextEditingController _searchController =
-  TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   String _searchQuery = '';
 
@@ -83,18 +70,15 @@ class _TaskListViewState extends State<TaskListView> {
 
   int get _totalCount => widget.tasks.length;
 
-  int get _pendingCount =>
-      widget.tasks.where((task) => task.isPending).length;
+  int get _pendingCount => widget.tasks.where((task) => task.isPending).length;
 
   int get _completedCount =>
       widget.tasks.where((task) => task.isCompleted).length;
 
-  int get _overdueCount =>
-      widget.tasks.where((task) => task.isOverdue).length;
+  int get _overdueCount => widget.tasks.where((task) => task.isOverdue).length;
 
-  int get _unassignedCount => widget.tasks
-      .where((task) => task.isPending && task.isUnassigned)
-      .length;
+  int get _unassignedCount =>
+      widget.tasks.where((task) => task.isPending && task.isUnassigned).length;
 
   int get _mineCount => widget.tasks
       .where((task) => task.isAssignedTo(widget.currentUserId))
@@ -105,36 +89,11 @@ class _TaskListViewState extends State<TaskListView> {
     return _completedCount / _totalCount;
   }
 
-  // ==================================================
-  // 2. UYE ISIMLERI
-  // ==================================================
-
-  String? _findMemberName(String? userId) {
-    if (userId == null) return null;
-
-    for (final member in widget.members) {
-      if (member.houseId == widget.tasks
-          .firstWhere(
-            (task) => task.createdBy == userId ||
-            task.completedBy == userId ||
-            task.assignedTo == userId,
-        orElse: () => widget.tasks.first,
-      )
-          .houseId &&
-          member.userId == userId) {
-        return member.displayName;
-      }
-    }
-
-    return null;
-  }
-
   String? _findTaskMemberName(TaskModel task, String? userId) {
     if (userId == null) return null;
 
     for (final member in widget.members) {
-      if (member.houseId == task.houseId &&
-          member.userId == userId) {
+      if (member.houseId == task.houseId && member.userId == userId) {
         return member.displayName;
       }
     }
@@ -155,7 +114,7 @@ class _TaskListViewState extends State<TaskListView> {
 
       case _TaskFilter.mine:
         result = result.where(
-              (task) => task.isAssignedTo(widget.currentUserId),
+          (task) => task.isAssignedTo(widget.currentUserId),
         );
         break;
 
@@ -168,9 +127,7 @@ class _TaskListViewState extends State<TaskListView> {
         break;
 
       case _TaskFilter.unassigned:
-        result = result.where(
-              (task) => task.isPending && task.isUnassigned,
-        );
+        result = result.where((task) => task.isPending && task.isUnassigned);
         break;
 
       case _TaskFilter.completed:
@@ -191,23 +148,19 @@ class _TaskListViewState extends State<TaskListView> {
 
     switch (_selectedSort) {
       case _TaskSort.dueDate:
-        tasks.sort(
-              (a, b) => a.dueDate.compareTo(b.dueDate),
-        );
+        tasks.sort((a, b) => a.dueDate.compareTo(b.dueDate));
         break;
 
       case _TaskSort.newest:
         tasks.sort(
-              (a, b) =>
-              (b.createdAt ?? DateTime(2000))
-                  .compareTo(a.createdAt ?? DateTime(2000)),
+          (a, b) => (b.createdAt ?? DateTime(2000)).compareTo(
+            a.createdAt ?? DateTime(2000),
+          ),
         );
         break;
 
       case _TaskSort.priority:
-        tasks.sort(
-              (a, b) => b.weight.compareTo(a.weight),
-        );
+        tasks.sort((a, b) => b.weight.compareTo(a.weight));
         break;
     }
 
@@ -273,16 +226,14 @@ class _TaskListViewState extends State<TaskListView> {
           const SizedBox(height: 5),
           Text(
             '$count',
+            key: ValueKey('task-stat-$label'),
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
               color: color,
             ),
           ),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );
@@ -302,20 +253,14 @@ class _TaskListViewState extends State<TaskListView> {
       decoration: BoxDecoration(
         color: colors.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: colors.primary.withValues(alpha: 0.14),
-        ),
+        border: Border.all(color: colors.primary.withValues(alpha: 0.14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.assignment_outlined,
-                color: colors.primary,
-                size: 23,
-              ),
+              Icon(Icons.assignment_outlined, color: colors.primary, size: 23),
               const SizedBox(width: 9),
               Text(
                 'Evimizin görevleri',
@@ -358,20 +303,23 @@ class _TaskListViewState extends State<TaskListView> {
             children: [
               Expanded(
                 child: Text(
-                  'Tamamlanma oranı',
+                  _totalCount == 0
+                      ? 'Henüz tamamlanma oranı hesaplanamıyor.'
+                      : 'Tamamlanma oranı',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              Text(
-                '%$percentage',
-                style: TextStyle(
-                  color: colors.primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
+              if (_totalCount > 0)
+                Text(
+                  '%$percentage',
+                  style: TextStyle(
+                    color: colors.primary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
                 ),
-              ),
             ],
           ),
 
@@ -382,8 +330,7 @@ class _TaskListViewState extends State<TaskListView> {
             child: LinearProgressIndicator(
               value: _completionRate,
               minHeight: 7,
-              backgroundColor:
-              colors.primary.withValues(alpha: 0.12),
+              backgroundColor: colors.primary.withValues(alpha: 0.12),
               valueColor: AlwaysStoppedAnimation(colors.primary),
             ),
           ),
@@ -415,14 +362,14 @@ class _TaskListViewState extends State<TaskListView> {
               suffixIcon: _searchQuery.isEmpty
                   ? null
                   : IconButton(
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() {
-                    _searchQuery = '';
-                  });
-                },
-              ),
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                        });
+                      },
+                    ),
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
                 vertical: 10,
@@ -483,32 +430,33 @@ class _TaskListViewState extends State<TaskListView> {
   Widget _buildFilters(DateTime now) {
     return SizedBox(
       height: 38,
-      child: ListView.separated(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        itemCount: _TaskFilter.values.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (context, index) {
-          final filter = _TaskFilter.values[index];
-          final selected = _selectedFilter == filter;
-
-          return ChoiceChip(
-            key: ValueKey('filter-${filter.name}'),
-            selected: selected,
-            showCheckmark: true,
-            label: Text(
-              '${_filterLabel(filter)} '
-                  '(${_filterCount(filter, now)})',
-              style: const TextStyle(fontSize: 11),
-            ),
-            onSelected: (_) {
-              setState(() {
-                _selectedFilter = filter;
-              });
-            },
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-          );
-        },
+        child: Row(
+          children: [
+            for (final filter in _TaskFilter.values)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  key: ValueKey('task-filter-${filter.name}'),
+                  selected: _selectedFilter == filter,
+                  showCheckmark: true,
+                  label: Text(
+                    '${_filterLabel(filter)} '
+                    '(${_filterCount(filter, now)})',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  onSelected: (_) {
+                    setState(() {
+                      _selectedFilter = filter;
+                    });
+                  },
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -538,16 +486,12 @@ class _TaskListViewState extends State<TaskListView> {
             Expanded(
               child: Text(
                 title,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 9,
-                vertical: 4,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(8),
@@ -564,9 +508,7 @@ class _TaskListViewState extends State<TaskListView> {
             if (expandable) ...[
               const SizedBox(width: 6),
               Icon(
-                expanded
-                    ? Icons.keyboard_arrow_up
-                    : Icons.keyboard_arrow_down,
+                expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                 color: color,
               ),
             ],
@@ -582,19 +524,16 @@ class _TaskListViewState extends State<TaskListView> {
 
   Widget _buildTaskCard(TaskModel task) {
     return TaskCard(
-      key: ValueKey('task-${task.id}'),
+      key: ValueKey('task-card-${task.id}'),
       task: task,
       currentUserId: widget.currentUserId,
       isHouseOwner: widget.isHouseOwner,
 
-      assignedMemberName:
-      _findTaskMemberName(task, task.assignedTo),
+      assignedMemberName: _findTaskMemberName(task, task.assignedTo),
 
-      createdByName:
-      _findTaskMemberName(task, task.createdBy),
+      createdByName: _findTaskMemberName(task, task.createdBy),
 
-      completedByName:
-      _findTaskMemberName(task, task.completedBy),
+      completedByName: _findTaskMemberName(task, task.completedBy),
 
       isBusy: widget.busyTaskIds.contains(task.id),
 
@@ -617,23 +556,60 @@ class _TaskListViewState extends State<TaskListView> {
   Widget _buildEmptyState() {
     final colors = Theme.of(context).colorScheme;
 
+    final hasNoTasks = widget.tasks.isEmpty;
+
+    final String message;
+
+    if (hasNoTasks) {
+      message = 'Henüz görev yok';
+    } else if (_searchQuery.trim().isNotEmpty) {
+      message = 'Aramanızla eşleşen görev bulunamadı.';
+    } else if (_selectedFilter == _TaskFilter.mine) {
+      message = 'Size atanmış görev yok';
+    } else {
+      message = 'Bu filtrede görev bulunmuyor.';
+    }
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 35),
+      padding: const EdgeInsets.symmetric(vertical: 28),
       child: Column(
         children: [
           Icon(
-            Icons.search_off,
+            hasNoTasks ? Icons.assignment_outlined : Icons.search_off,
             size: 42,
             color: colors.onSurfaceVariant,
           ),
-          const SizedBox(height: 10),
+
+          const SizedBox(height: 12),
+
           Text(
-            _searchQuery.isNotEmpty
-                ? 'Aramanızla eşleşen görev bulunamadı.'
-                : 'Bu filtrede görev bulunmuyor.',
+            message,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+
+          const SizedBox(height: 14),
+
+          if (hasNoTasks)
+            ElevatedButton.icon(
+              onPressed: widget.onCreateTask,
+              icon: const Icon(Icons.add),
+              label: const Text('İlk Görevi Oluştur'),
+            )
+          else if (_selectedFilter != _TaskFilter.all ||
+              _searchQuery.trim().isNotEmpty)
+            TextButton.icon(
+              onPressed: () {
+                _searchController.clear();
+
+                setState(() {
+                  _selectedFilter = _TaskFilter.all;
+                  _searchQuery = '';
+                });
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('Tüm Görevleri Göster'),
+            ),
         ],
       ),
     );
@@ -649,9 +625,7 @@ class _TaskListViewState extends State<TaskListView> {
 
     final filteredTasks = _filterTasks(now);
 
-    final pendingTasks = filteredTasks
-        .where((task) => task.isPending)
-        .toList();
+    final pendingTasks = filteredTasks.where((task) => task.isPending).toList();
 
     final completedTasks = filteredTasks
         .where((task) => task.isCompleted)
@@ -676,8 +650,7 @@ class _TaskListViewState extends State<TaskListView> {
 
         const SizedBox(height: 10),
 
-        if (filteredTasks.isEmpty)
-          _buildEmptyState(),
+        if (filteredTasks.isEmpty) _buildEmptyState(),
 
         // BEKLEYEN GÖREVLER.
         if (pendingTasks.isNotEmpty) ...[
@@ -709,17 +682,12 @@ class _TaskListViewState extends State<TaskListView> {
             },
           ),
 
-          AnimatedCrossFade(
-            firstChild: const SizedBox(
-              width: double.infinity,
-            ),
-            secondChild: Column(
-              children: completedTasks.map(_buildTaskCard).toList(),
-            ),
-            crossFadeState: _completedExpanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
+          AnimatedSize(
             duration: const Duration(milliseconds: 220),
+            alignment: Alignment.topCenter,
+            child: _completedExpanded
+                ? Column(children: completedTasks.map(_buildTaskCard).toList())
+                : const SizedBox(width: double.infinity),
           ),
         ],
       ],

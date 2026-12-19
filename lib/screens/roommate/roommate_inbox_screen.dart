@@ -115,7 +115,7 @@ class _RoommateInboxScreenState
             child: Icon(
               Icons.forum_outlined,
               size: 115,
-              color: _primary.withOpacity(0.12),
+              color: _primary.withValues(alpha: 0.12),
             ),
           ),
           Column(
@@ -144,7 +144,7 @@ class _RoommateInboxScreenState
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.85),
+                  color: Colors.white.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(

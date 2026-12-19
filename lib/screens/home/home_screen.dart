@@ -23,10 +23,12 @@ import '../house/house_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../widgets/notification_bell.dart';
 import '../roommate/roommate_inbox_screen.dart';
+
 class HomeScreen extends StatefulWidget {
   final Widget houseScreen;
   final Widget profileScreen;
   final String? Function()? currentUserIdProvider;
+  final Stream<UserModel>? userStream;
   final Widget notificationBell;
 
   const HomeScreen({
@@ -34,6 +36,7 @@ class HomeScreen extends StatefulWidget {
     this.houseScreen = const HouseScreen(),
     this.profileScreen = const ProfileScreen(),
     this.currentUserIdProvider,
+    this.userStream,
     this.notificationBell = const NotificationBell(),
   });
 
@@ -53,7 +56,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // Kullanıcı profilini Firebase üzerinden dinle.
   // Oturumdaki kullanıcının profilini dinler.
   void _loadUser() {
-    _userStream = null;
+    _userStream = widget.userStream;
+
+    if (_userStream != null) return;
 
     try {
       final provider = widget.currentUserIdProvider;
@@ -83,14 +88,16 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
     ).push(MaterialPageRoute<void>(builder: (context) => widget.profileScreen));
   }
+
   // Mesaj kutusunu aç.
-    void _openInboxScreen() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (context) => const RoommateInboxScreen(),
-        ),
-      );
-    }
+  void _openInboxScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => const RoommateInboxScreen(),
+      ),
+    );
+  }
+
   // Kullanıcıyı ismiyle karşıla.
   // Kullanıcıyı ismiyle karşıla.
   Widget _buildWelcome(UserModel user) {
@@ -110,10 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         const Text(
           'Bugün evinde neler oluyor?',
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.textSecondary,
-          ),
+          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
         ),
       ],
     );
@@ -221,6 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -354,9 +359,18 @@ class _HouseDashboardState extends State<_HouseDashboard> {
     final local = date.toLocal();
 
     const months = [
-      'Oca', 'Şub', 'Mar', 'Nis',
-      'May', 'Haz', 'Tem', 'Ağu',
-      'Eyl', 'Eki', 'Kas', 'Ara',
+      'Oca',
+      'Şub',
+      'Mar',
+      'Nis',
+      'May',
+      'Haz',
+      'Tem',
+      'Ağu',
+      'Eyl',
+      'Eki',
+      'Kas',
+      'Ara',
     ];
 
     final formatted = '${local.day} ${months[local.month - 1]}';
@@ -457,16 +471,14 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                 ),
               ),
 
-              const Icon(
-                Icons.chevron_right,
-                color: AppColors.primary,
-              ),
+              const Icon(Icons.chevron_right, color: AppColors.primary),
             ],
           ),
         );
       },
     );
   }
+
   // Görev sayılarını hesapla.
   Widget _buildTaskSummary(List<TaskModel> tasks) {
     final now = DateTime.now();
@@ -550,18 +562,16 @@ class _HouseDashboardState extends State<_HouseDashboard> {
 
   // Son teslim tarihi en yakın üç görev.
   Widget _buildUpcomingTasks(
-      List<TaskModel> tasks,
-      List<HouseMemberModel>? members,
-      ) {
+    List<TaskModel> tasks,
+    List<HouseMemberModel>? members,
+  ) {
     final now = DateTime.now();
 
     final upcoming = tasks
         .where((task) => task.isPending && !task.dueDate.isBefore(now))
         .toList();
 
-    upcoming.sort(
-          (first, second) => first.dueDate.compareTo(second.dueDate),
-    );
+    upcoming.sort((first, second) => first.dueDate.compareTo(second.dueDate));
 
     final memberNames = <String, String>{
       for (final member in members ?? <HouseMemberModel>[])
@@ -670,9 +680,9 @@ class _HouseDashboardState extends State<_HouseDashboard> {
 
   // Mevcut haftalık iş yükü algoritmasını kullan.
   Widget _buildWeeklyWorkload(
-      List<HouseMemberModel> members,
-      List<TaskModel> tasks,
-      ) {
+    List<HouseMemberModel> members,
+    List<TaskModel> tasks,
+  ) {
     final workloads = WeeklyWorkloadCalculator.calculate(
       houseId: widget.houseId,
       members: members,
@@ -706,10 +716,7 @@ class _HouseDashboardState extends State<_HouseDashboard> {
             children: [
               const Text(
                 'Ev üyelerinin bu haftaki görev ağırlıkları.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
 
               const SizedBox(height: 16),
@@ -785,8 +792,9 @@ class _HouseDashboardState extends State<_HouseDashboard> {
                                 ),
                                 value: maxWeight == 0
                                     ? 0.0
-                                    : (workloads[member.userId]?.totalWeight ?? 0) /
-                                    maxWeight,
+                                    : (workloads[member.userId]?.totalWeight ??
+                                              0) /
+                                          maxWeight,
                               ),
                             ),
 
@@ -794,9 +802,9 @@ class _HouseDashboardState extends State<_HouseDashboard> {
 
                             Text(
                               'Bekleyen: '
-                                  '${workloads[member.userId]?.pendingWeight ?? 0}'
-                                  '  •  Tamamlanan: '
-                                  '${workloads[member.userId]?.completedWeight ?? 0}',
+                              '${workloads[member.userId]?.pendingWeight ?? 0}'
+                              '  •  Tamamlanan: '
+                              '${workloads[member.userId]?.completedWeight ?? 0}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textSecondary,
@@ -917,11 +925,7 @@ class _SummaryCard extends StatelessWidget {
               color: backgroundColor,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 23,
-            ),
+            child: Icon(icon, color: color, size: 23),
           ),
 
           const SizedBox(width: 10),
@@ -956,4 +960,3 @@ class _SummaryCard extends StatelessWidget {
     );
   }
 }
-

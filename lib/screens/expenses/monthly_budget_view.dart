@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../algorithms/budget_calculator.dart';
 import '../../algorithms/monthly_expense_analysis.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/monthly_budget_model.dart';
 import '../../services/budget_service.dart';
 
@@ -287,6 +288,9 @@ class MonthlyBudgetCard extends StatelessWidget {
     this.onDelete,
   });
 
+  static const Color _headingColor = Color(0xFF29106A);
+  static const Color _softBackground = Color(0xFFF5F2FC);
+
   Color _statusColor(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
@@ -319,21 +323,26 @@ class MonthlyBudgetCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 8),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
           Text(
             formatExpenseAmount(amount),
             style: theme.textTheme.titleMedium?.copyWith(
               color: color,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -346,16 +355,16 @@ class MonthlyBudgetCard extends StatelessWidget {
     final color = _statusColor(context);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(_statusIcon, color: color),
-          const SizedBox(width: 12),
+          Icon(_statusIcon, size: 20, color: color),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,11 +373,17 @@ class MonthlyBudgetCard extends StatelessWidget {
                   result.statusLabel,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: color,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 5),
-                Text(result.message, style: theme.textTheme.bodySmall),
+                const SizedBox(height: 4),
+                Text(
+                  result.message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
               ],
             ),
           ),
@@ -383,20 +398,54 @@ class MonthlyBudgetCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildAmount(
-          context,
-          label: 'Bu ayın toplam harcaması',
-          amount: result.spentKurus,
-          color: theme.colorScheme.primary,
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: _softBackground,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Text(
+                'Bu ayın toplam harcaması',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              Text(
+                formatExpenseAmount(result.spentKurus),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: _headingColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 14),
+
+        const SizedBox(height: 10),
+
         _buildStatus(context),
-        const SizedBox(height: 14),
+
+        const SizedBox(height: 12),
+
         if (isOwner)
           FilledButton.icon(
             onPressed: busy ? null : onEdit,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded, size: 19),
             label: const Text('Bütçe Belirle'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
           )
         else
           Text(
@@ -418,49 +467,77 @@ class MonthlyBudgetCard extends StatelessWidget {
         .toStringAsFixed(1)
         .replaceAll('.', ',');
 
+    final spentAmount = _buildAmount(
+      context,
+      label: 'Toplam harcama',
+      amount: result.spentKurus,
+      color: AppColors.primary,
+    );
+
+    final remainingAmount = _buildAmount(
+      context,
+      label: exceeded ? 'Bütçe aşımı' : 'Kalan bütçe',
+      amount: exceeded ? result.exceededKurus! : result.remainingKurus!,
+      color: exceeded ? theme.colorScheme.error : const Color(0xFF15803D),
+    );
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Belirlenen bütçe', style: theme.textTheme.bodySmall),
-        const SizedBox(height: 6),
+        Text(
+          'Belirlenen bütçe',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+
+        const SizedBox(height: 4),
+
         Text(
           formatExpenseAmount(result.budgetKurus!),
           style: theme.textTheme.headlineSmall?.copyWith(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.bold,
+            color: _headingColor,
+            fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 20),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _buildAmount(
-                context,
-                label: 'Toplam harcama',
-                amount: result.spentKurus,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildAmount(
-                context,
-                label: exceeded ? 'Bütçe aşımı' : 'Kalan bütçe',
-                amount: exceeded
-                    ? result.exceededKurus!
-                    : result.remainingKurus!,
-                color: exceeded
-                    ? theme.colorScheme.error
-                    : const Color(0xFF15803D),
-              ),
-            ),
-          ],
+
+        const SizedBox(height: 14),
+
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 260) {
+              return Column(
+                children: [
+                  spentAmount,
+                  const SizedBox(height: 8),
+                  remainingAmount,
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: spentAmount),
+                const SizedBox(width: 10),
+                Expanded(child: remainingAmount),
+              ],
+            );
+          },
         ),
-        const SizedBox(height: 20),
+
+        const SizedBox(height: 16),
+
         Row(
           children: [
-            const Expanded(child: Text('Bütçe kullanımı')),
+            Expanded(
+              child: Text(
+                'Bütçe kullanımı',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
             Text(
               '%$usage',
               style: theme.textTheme.titleMedium?.copyWith(
@@ -470,37 +547,55 @@ class MonthlyBudgetCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+
+        const SizedBox(height: 8),
+
         ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
           child: LinearProgressIndicator(
             key: const ValueKey('budget-progress'),
             value: result.progressRatio,
-            minHeight: 12,
+            minHeight: 8,
             color: color,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            backgroundColor: AppColors.border,
           ),
         ),
-        const SizedBox(height: 18),
+
+        const SizedBox(height: 14),
+
         _buildStatus(context),
+
         if (isOwner) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          const Divider(color: AppColors.border, height: 1),
+
+          const SizedBox(height: 10),
+
           Wrap(
+            alignment: WrapAlignment.spaceBetween,
             spacing: 10,
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
                 onPressed: busy ? null : onEdit,
-                icon: const Icon(Icons.edit_outlined),
+                icon: const Icon(Icons.edit_outlined, size: 17),
                 label: const Text('Düzenle'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  minimumSize: const Size(0, 42),
+                  side: const BorderSide(color: AppColors.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
+
               TextButton.icon(
                 onPressed: busy ? null : onDelete,
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(Icons.delete_outline, size: 17),
                 label: const Text('Kaldır'),
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.colorScheme.error,
-                ),
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
               ),
             ],
           ),
@@ -515,55 +610,70 @@ class MonthlyBudgetCard extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0,
+      elevation: 1,
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: AppColors.primary.withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        side: const BorderSide(color: AppColors.border, width: 0.8),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.10),
+                    color: _softBackground,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.account_balance_wallet_outlined,
-                    color: theme.colorScheme.primary,
+                    color: AppColors.primary,
+                    size: 22,
                   ),
                 ),
-                const SizedBox(width: 12),
+
+                const SizedBox(width: 10),
+
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Aylık bütçe',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: _headingColor,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
+
+                      const SizedBox(height: 3),
+
                       Text(
                         '${_monthNames[month - 1]} $year',
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+
+            const SizedBox(height: 14),
+
             if (busy) ...[
               const LinearProgressIndicator(),
               const SizedBox(height: 12),
             ],
+
             if (result.hasBudget)
               _buildConfigured(context)
             else
@@ -672,12 +782,16 @@ class _BudgetAmountDialogState extends State<_BudgetAmountDialog> {
                 '${_monthNames[widget.month - 1]} ${widget.year}',
                 style: theme.textTheme.titleMedium,
               ),
+
               const SizedBox(height: 14),
+
               const Text(
                 'Bu ay için evinizin toplam harcama '
                 'bütçesini belirleyin.',
               ),
+
               const SizedBox(height: 18),
+
               TextField(
                 controller: _controller,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -699,7 +813,9 @@ class _BudgetAmountDialogState extends State<_BudgetAmountDialog> {
                   border: const OutlineInputBorder(),
                 ),
               ),
+
               const SizedBox(height: 18),
+
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(

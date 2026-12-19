@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../models/expense_model.dart';
 import '../../models/house_member_model.dart';
 import '../../models/recurring_bill_model.dart';
 import '../../models/upcoming_bill_model.dart';
@@ -7,6 +9,10 @@ import '../../services/recurring_bill_service.dart';
 
 import 'expense_list_view.dart';
 import 'upcoming_bill_form_dialog.dart';
+
+const _headingColor = Color(0xFF29106A);
+const _pageBackground = Color(0xFFF8F6FC);
+const _softBackground = Color(0xFFF5F2FC);
 
 class RecurringBillScreen extends StatefulWidget {
   final String houseId;
@@ -249,7 +255,20 @@ class _RecurringBillScreenState extends State<RecurringBillScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tekrarlanan Faturalar')),
+      backgroundColor: _pageBackground,
+
+      appBar: AppBar(
+        title: const Text(
+          'Tekrarlanan Faturalar',
+          style: TextStyle(color: _headingColor, fontWeight: FontWeight.w700),
+        ),
+        centerTitle: false,
+        backgroundColor: _pageBackground,
+        foregroundColor: _headingColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
+
       body: StreamBuilder<List<RecurringBillModel>>(
         key: ValueKey(_templatesStream),
         stream: _templatesStream,
@@ -259,10 +278,26 @@ class _RecurringBillScreenState extends State<RecurringBillScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.error_outline, size: 48),
+                  Container(
+                    width: 66,
+                    height: 66,
+                    decoration: BoxDecoration(
+                      color: AppColors.errorLight,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Icon(
+                      Icons.error_outline,
+                      size: 32,
+                      color: AppColors.error,
+                    ),
+                  ),
+
                   const SizedBox(height: 12),
+
                   const Text('Fatura şablonları yüklenemedi.'),
+
                   const SizedBox(height: 12),
+
                   OutlinedButton.icon(
                     onPressed: _retry,
                     icon: const Icon(Icons.refresh),
@@ -274,7 +309,9 @@ class _RecurringBillScreenState extends State<RecurringBillScreen> {
           }
 
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            );
           }
 
           return RecurringBillListView(
@@ -318,9 +355,30 @@ class RecurringBillListView extends StatelessWidget {
     this.busy = false,
   });
 
+  IconData _billIcon(BillType type) {
+    return switch (type) {
+      BillType.electricity => Icons.bolt_rounded,
+      BillType.water => Icons.water_drop_outlined,
+      BillType.naturalGas => Icons.local_fire_department_outlined,
+      BillType.internet => Icons.wifi_rounded,
+      BillType.maintenance => Icons.build_outlined,
+      BillType.other => Icons.receipt_long_outlined,
+    };
+  }
+
+  Color _billColor(BillType type) {
+    return switch (type) {
+      BillType.electricity => const Color(0xFFD97706),
+      BillType.water => const Color(0xFF2563EB),
+      BillType.naturalGas => const Color(0xFFEA580C),
+      BillType.internet => AppColors.primary,
+      BillType.maintenance => const Color(0xFF15803D),
+      BillType.other => AppColors.textSecondary,
+    };
+  }
+
   Widget _buildSummary(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
 
     final activeTemplates = templates
         .where((template) => template.isActive)
@@ -331,46 +389,212 @@ class RecurringBillListView extends StatelessWidget {
       (sum, template) => sum + template.amountKurus,
     );
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.primary,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Aylık aktif şablon toplamı',
-            style: TextStyle(color: colors.onPrimary),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppColors.primaryDark,
+              AppColors.primary,
+              Color(0xFF9C75D5),
+            ],
           ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              formatExpenseAmount(total),
-              key: const ValueKey('recurring-template-total'),
-              style: theme.textTheme.headlineMedium?.copyWith(
-                color: colors.onPrimary,
-                fontWeight: FontWeight.bold,
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -35,
+              top: -68,
+              child: Container(
+                width: 170,
+                height: 170,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.13),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '${activeTemplates.length} aktif şablon',
-            style: TextStyle(color: colors.onPrimary),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${templates.length - activeTemplates.length} '
-            'pasif şablon',
-            style: TextStyle(color: colors.onPrimary),
-          ),
-        ],
+
+            Positioned(
+              right: -20,
+              bottom: -100,
+              child: Container(
+                width: 180,
+                height: 180,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.10),
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Aylık aktif şablon toplamı',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.92),
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            formatExpenseAmount(total),
+                            key: const ValueKey('recurring-template-total'),
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 11),
+
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 5,
+                          children: [
+                            Text(
+                              '${activeTemplates.length} aktif şablon',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+
+                            Text(
+                              '${templates.length - activeTemplates.length} '
+                              'pasif şablon',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white.withValues(alpha: 0.90),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  const Icon(
+                    Icons.repeat_rounded,
+                    size: 42,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildAddButton() {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(13),
+        gradient: busy
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [AppColors.primary, AppColors.primaryDark],
+              ),
+      ),
+      child: FilledButton.icon(
+        onPressed: busy ? null : onAdd,
+        icon: const Icon(Icons.add_rounded, size: 21),
+        label: const Text('Şablon Ekle'),
+        style: FilledButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: Colors.transparent,
+          minimumSize: const Size(0, 46),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatus(BuildContext context, RecurringBillModel template) {
+    final theme = Theme.of(context);
+
+    final statusColor = template.isActive
+        ? const Color(0xFF15803D)
+        : theme.colorScheme.onSurfaceVariant;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        template.isActive ? 'Aktif' : 'Pasif',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: statusColor,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInformation(
+    BuildContext context, {
+    required IconData icon,
+    required String text,
+  }) {
+    final theme = Theme.of(context);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 17, color: AppColors.textSecondary),
+
+        const SizedBox(width: 6),
+
+        Flexible(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  ButtonStyle _actionStyle({bool destructive = false}) {
+    final color = destructive ? AppColors.error : AppColors.primary;
+
+    return TextButton.styleFrom(
+      foregroundColor: color,
+      backgroundColor: color.withValues(alpha: 0.06),
+      minimumSize: const Size(0, 38),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: color.withValues(alpha: 0.12)),
+      ),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     );
   }
 
@@ -379,88 +603,159 @@ class RecurringBillListView extends StatelessWidget {
 
     final canManage = isOwner || template.createdBy == currentUserId;
 
-    final statusColor = template.isActive
-        ? const Color(0xFF15803D)
-        : theme.colorScheme.onSurfaceVariant;
-
     final startMonth = template.startMonth.toString().padLeft(2, '0');
+
+    final color = _billColor(template.billType);
 
     return Card(
       key: ValueKey('recurring-template-${template.id}'),
-      elevation: 0,
+      elevation: 1,
       margin: const EdgeInsets.only(bottom: 12),
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: AppColors.primary.withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        side: const BorderSide(color: AppColors.border, width: 0.8),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.repeat, color: theme.colorScheme.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    template.title,
-                    style: theme.textTheme.titleMedium,
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    _billIcon(template.billType),
+                    color: color,
+                    size: 25,
                   ),
                 ),
-                Text(
-                  template.isActive ? 'Aktif' : 'Pasif',
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.bold,
+
+                const SizedBox(width: 10),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        template.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      Text(
+                        template.billTypeLabel,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          formatExpenseAmount(template.amountKurus),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: _headingColor,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      _buildStatus(context, template),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(template.billTypeLabel),
-            const SizedBox(height: 8),
-            Text(
-              formatExpenseAmount(template.amountKurus),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+
+            const SizedBox(height: 15),
+
+            Wrap(
+              spacing: 14,
+              runSpacing: 10,
+              children: [
+                _buildInformation(
+                  context,
+                  icon: Icons.calendar_today_outlined,
+                  text: 'Her ayın ${template.dueDay}. günü',
+                ),
+
+                _buildInformation(
+                  context,
+                  icon: Icons.event_outlined,
+                  text: 'Başlangıç: $startMonth/${template.startYear}',
+                ),
+
+                _buildInformation(
+                  context,
+                  icon: Icons.people_outline,
+                  text: '${template.participantCount} katılımcı',
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            Text('Her ayın ${template.dueDay}. günü'),
-            const SizedBox(height: 6),
-            Text('Başlangıç: $startMonth/${template.startYear}'),
-            const SizedBox(height: 6),
-            Text(
-              '${template.participantCount} katılımcı',
-              style: theme.textTheme.bodySmall,
-            ),
+
             if (canManage) ...[
-              const Divider(),
+              const SizedBox(height: 14),
+
+              const Divider(height: 1, color: AppColors.border),
+
+              const SizedBox(height: 10),
+
               Wrap(
-                spacing: 8,
+                spacing: 7,
+                runSpacing: 7,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
                   TextButton.icon(
                     onPressed: busy ? null : () => onEdit(template),
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
                     label: const Text('Düzenle'),
+                    style: _actionStyle(),
                   ),
+
                   TextButton.icon(
                     onPressed: busy ? null : () => onToggle(template),
                     icon: Icon(
                       template.isActive
                           ? Icons.pause_circle_outline
                           : Icons.play_circle_outline,
+                      size: 17,
                     ),
                     label: Text(template.isActive ? 'Duraklat' : 'Etkinleştir'),
+                    style: _actionStyle(),
                   ),
+
                   TextButton.icon(
                     onPressed: busy ? null : () => onDelete(template),
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_outline, size: 17),
                     label: const Text('Sil'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
+                    style: _actionStyle(destructive: true),
                   ),
                 ],
               ),
@@ -471,44 +766,135 @@ class RecurringBillListView extends StatelessWidget {
     );
   }
 
+  Widget _buildEmptyState(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 1,
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: AppColors.primary.withValues(alpha: 0.10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.border, width: 0.8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+        child: Column(
+          children: [
+            Container(
+              width: 66,
+              height: 66,
+              decoration: BoxDecoration(
+                color: _softBackground,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Icon(
+                Icons.repeat_rounded,
+                size: 35,
+                color: AppColors.primary,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            Text(
+              'Henüz fatura şablonu bulunmuyor.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: _headingColor,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDescription(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: AppColors.textHint),
+
+          const SizedBox(width: 8),
+
+          Expanded(
+            child: Text(
+              'Şablonlar doğrudan harcama oluşturmaz. '
+              'Oluşturulan faturalar ödeme yapıldıktan sonra '
+              'giderlere dahil edilir.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
       children: [
         _buildSummary(context),
+
+        const SizedBox(height: 14),
+
+        _buildAddButton(),
+
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: busy ? null : onAdd,
-          icon: const Icon(Icons.add),
-          label: const Text('Şablon Ekle'),
-        ),
-        const SizedBox(height: 16),
+
         if (busy) ...[
-          const LinearProgressIndicator(),
+          const LinearProgressIndicator(color: AppColors.primary),
+
           const SizedBox(height: 12),
         ],
+
         if (templates.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Column(
-              children: [
-                Icon(Icons.repeat, size: 48),
-                SizedBox(height: 16),
-                Text('Henüz fatura şablonu bulunmuyor.'),
-              ],
-            ),
-          )
-        else
+          _buildEmptyState(context)
+        else ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Fatura şablonları',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: _headingColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+
+              Text(
+                '${templates.length} kayıt',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
           for (final template in templates)
             _buildTemplateCard(context, template),
+        ],
+
         const SizedBox(height: 12),
-        const Text(
-          'Şablonlar doğrudan harcama oluşturmaz. '
-          'Oluşturulan faturalar ödeme yapıldıktan sonra '
-          'giderlere dahil edilir.',
-          textAlign: TextAlign.center,
-        ),
+
+        _buildDescription(context),
       ],
     );
   }
@@ -615,7 +1001,9 @@ class _RecurringScheduleDialogState extends State<_RecurringScheduleDialog> {
                     return _validateNumber(value, 1, 9999);
                   },
                 ),
+
                 const SizedBox(height: 16),
+
                 TextFormField(
                   controller: _monthController,
                   keyboardType: TextInputType.number,
@@ -627,7 +1015,9 @@ class _RecurringScheduleDialogState extends State<_RecurringScheduleDialog> {
                     return _validateNumber(value, 1, 12);
                   },
                 ),
+
                 const SizedBox(height: 16),
+
                 TextFormField(
                   controller: _dayController,
                   keyboardType: TextInputType.number,
@@ -639,7 +1029,9 @@ class _RecurringScheduleDialogState extends State<_RecurringScheduleDialog> {
                     return _validateNumber(value, 1, 31);
                   },
                 ),
+
                 const SizedBox(height: 16),
+
                 const Text(
                   'Seçilen ödeme günü ilgili ayda yoksa '
                   'ayın son günü kullanılacaktır.',
@@ -654,6 +1046,7 @@ class _RecurringScheduleDialogState extends State<_RecurringScheduleDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Vazgeç'),
         ),
+
         FilledButton(onPressed: _submit, child: const Text('Devam Et')),
       ],
     );

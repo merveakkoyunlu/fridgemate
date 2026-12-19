@@ -251,9 +251,25 @@ Future<void> pumpTaskList(
     ),
   );
 
-  // Islem devam eden kartlarda belirsiz sureli
-  // animasyon olabilecegi icin pump kullanilir.
   await tester.pump();
+
+  final completedHeader = find.text('Tamamlanan görevler');
+
+  if (completedHeader.evaluate().isNotEmpty) {
+    final pendingCount = (tasks ?? createTestTasks())
+        .where((task) => task.isPending)
+        .length;
+
+    expect(find.byType(TaskCard), findsNWidgets(pendingCount));
+
+    await tester.ensureVisible(completedHeader);
+    await tester.pump();
+
+    await tester.tap(completedHeader);
+    await tester.pump();
+
+    await tester.pump(const Duration(milliseconds: 250));
+  }
 }
 
 // ==================================================
@@ -290,7 +306,19 @@ void main() {
 
       expect(find.text('%25'), findsOneWidget);
 
-      expect(find.text('4 görevden 1 tanesi tamamlandı.'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('task-stat-Toplam')))
+            .data,
+        '4',
+      );
+
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('task-stat-Tamamlanan')))
+            .data,
+        '1',
+      );
 
       final progress = tester.widget<LinearProgressIndicator>(
         find.byType(LinearProgressIndicator),
@@ -430,7 +458,19 @@ void main() {
 
         expect(find.text('%25'), findsOneWidget);
 
-        expect(find.text('4 görevden 1 tanesi tamamlandı.'), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('task-stat-Toplam')))
+              .data,
+          '4',
+        );
+
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('task-stat-Tamamlanan')))
+              .data,
+          '1',
+        );
 
         expect(find.text('Tümü (4)'), findsOneWidget);
       }
@@ -753,7 +793,19 @@ void main() {
 
       expect(find.text('%50'), findsOneWidget);
 
-      expect(find.text('4 görevden 2 tanesi tamamlandı.'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('task-stat-Toplam')))
+            .data,
+        '4',
+      );
+
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('task-stat-Tamamlanan')))
+            .data,
+        '2',
+      );
 
       expect(find.byType(TaskCard), findsNWidgets(2));
 

@@ -8,6 +8,7 @@ import '../../services/settlement_service.dart';
 
 import 'debt_summary_view.dart';
 import 'expense_list_view.dart';
+import '../../core/theme/app_colors.dart';
 
 class SettlementDebtView extends StatefulWidget {
   final String houseId;
@@ -244,30 +245,39 @@ class _SettlementDebtViewState extends State<SettlementDebtView> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      elevation: 0,
+      color: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 1,
+      shadowColor: const Color(0x2055449C),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: colors.outlineVariant),
+        side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
-                    color: pendingColor.withValues(alpha: 0.12),
+                    color: AppColors.warningLight,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    incoming ? Icons.arrow_downward : Icons.arrow_upward,
+                    incoming
+                        ? Icons.arrow_downward_rounded
+                        : Icons.arrow_upward_rounded,
                     color: pendingColor,
+                    size: 22,
                   ),
                 ),
-                const SizedBox(width: 12),
+
+                const SizedBox(width: 10),
+
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,9 +286,14 @@ class _SettlementDebtViewState extends State<SettlementDebtView> {
                         incoming
                             ? 'Gelen ödeme bildirimi'
                             : 'Gönderilen ödeme bildirimi',
-                        style: theme.textTheme.titleSmall,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
+
                       const SizedBox(height: 4),
+
                       Text(
                         _memberName(otherUserId),
                         style: theme.textTheme.bodyMedium,
@@ -288,30 +303,50 @@ class _SettlementDebtViewState extends State<SettlementDebtView> {
                 ),
               ],
             ),
+
             const SizedBox(height: 14),
-            Text(
-              formatExpenseAmount(settlement.amountKurus),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: pendingColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text(
-                'Onay bekliyor',
-                style: TextStyle(
-                  color: pendingColor,
-                  fontWeight: FontWeight.w600,
+
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatExpenseAmount(settlement.amountKurus),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF29106A),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+
+                const SizedBox(width: 10),
+
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.warningLight,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Onay bekliyor',
+                    style: TextStyle(
+                      color: pendingColor,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+
+            const Divider(height: 24, color: AppColors.border),
+
             if (incoming)
               Wrap(
                 spacing: 10,
@@ -321,25 +356,40 @@ class _SettlementDebtViewState extends State<SettlementDebtView> {
                     onPressed: _busy
                         ? null
                         : () => _resolvePayment(settlement, approve: true),
-                    icon: const Icon(Icons.check),
+                    icon: const Icon(Icons.check, size: 18),
                     label: const Text('Onayla'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
+
                   OutlinedButton.icon(
                     onPressed: _busy
                         ? null
                         : () => _resolvePayment(settlement, approve: false),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close, size: 18),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.error,
+                      side: BorderSide(color: colors.error),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     label: const Text('Reddet'),
                   ),
                 ],
               )
             else
-              const Text(
+              Text(
                 'Alacaklının ödeme bildiriminizi '
                 'sonuçlandırması bekleniyor.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
           ],
         ),
@@ -364,32 +414,50 @@ class _SettlementDebtViewState extends State<SettlementDebtView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 24),
+        const SizedBox(height: 8),
+
         Text(
           'Ödeme bildirimleri',
           style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF29106A),
           ),
         ),
+
         const SizedBox(height: 12),
+
         if (_busy) ...[
           const LinearProgressIndicator(),
           const SizedBox(height: 12),
         ],
+
         if (pending.isEmpty)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.07),
+              color: AppColors.softLavender,
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Row(
               children: [
-                Icon(Icons.notifications_none),
-                SizedBox(width: 12),
+                Icon(
+                  Icons.notifications_none_rounded,
+                  color: AppColors.primaryDark,
+                  size: 23,
+                ),
+
+                SizedBox(width: 10),
+
                 Expanded(
-                  child: Text('Bekleyen ödeme bildiriminiz bulunmuyor.'),
+                  child: Text(
+                    'Bekleyen ödeme bildiriminiz bulunmuyor.',
+                    style: TextStyle(
+                      color: AppColors.primaryDark,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
               ],
             ),

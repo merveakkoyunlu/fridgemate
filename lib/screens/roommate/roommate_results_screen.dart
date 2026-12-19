@@ -352,7 +352,7 @@ class _RoommateResultsScreenState
             child: Icon(
               Icons.people_alt_outlined,
               size: 110,
-              color: primary.withOpacity(0.10),
+              color: primary.withValues(alpha: 0.10),
             ),
           ),
           Column(
@@ -381,7 +381,7 @@ class _RoommateResultsScreenState
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.85),
+                  color: Colors.white.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -760,7 +760,7 @@ class _RoommateResultsScreenState
         border: Border.all(color: border),
         boxShadow: [
           BoxShadow(
-            color: primary.withOpacity(0.035),
+            color: primary.withValues(alpha: 0.035),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
