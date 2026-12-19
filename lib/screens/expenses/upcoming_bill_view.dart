@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../models/house_member_model.dart';
 import '../../models/upcoming_bill_model.dart';
 import '../../services/upcoming_bill_service.dart';
@@ -290,10 +291,26 @@ class _UpcomingBillViewState extends State<UpcomingBillView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 42),
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.errorLight,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Icon(
+                    Icons.error_outline,
+                    size: 32,
+                    color: AppColors.error,
+                  ),
+                ),
+
                 const SizedBox(height: 12),
+
                 const Text('Faturalar yüklenemedi.'),
+
                 const SizedBox(height: 12),
+
                 OutlinedButton.icon(
                   onPressed: _retry,
                   icon: const Icon(Icons.refresh),
@@ -305,7 +322,9 @@ class _UpcomingBillViewState extends State<UpcomingBillView> {
         }
 
         if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          );
         }
 
         return Column(
@@ -316,6 +335,7 @@ class _UpcomingBillViewState extends State<UpcomingBillView> {
               members: widget.members,
               busy: _busy,
             ),
+
             Expanded(
               child: UpcomingBillListView(
                 bills: snapshot.data!,
@@ -361,6 +381,9 @@ class UpcomingBillListView extends StatelessWidget {
     this.busy = false,
   });
 
+  static const Color _headingColor = Color(0xFF29106A);
+  static const Color _softBackground = Color(0xFFF5F2FC);
+
   int get _totalKurus {
     return bills.fold<int>(0, (total, bill) => total + bill.amountKurus);
   }
@@ -382,147 +405,348 @@ class UpcomingBillListView extends StatelessWidget {
 
   Widget _buildSummary(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppColors.primaryDark,
+              AppColors.primary,
+              Color(0xFF9C75D5),
+            ],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -35,
+              top: -66,
+              child: Container(
+                width: 166,
+                height: 166,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.12),
+                ),
+              ),
+            ),
+
+            Positioned(
+              right: -18,
+              bottom: -96,
+              child: Container(
+                width: 178,
+                height: 178,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.10),
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bekleyen toplam ödeme',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.90),
+                          ),
+                        ),
+
+                        const SizedBox(height: 7),
+
+                        Text(
+                          formatExpenseAmount(_totalKurus),
+                          key: const ValueKey('upcoming-bills-total'),
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+
+                        const SizedBox(height: 11),
+
+                        Text(
+                          '${bills.length} bekleyen fatura',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+
+                        const SizedBox(height: 4),
+
+                        Text(
+                          '$_urgentCount acil veya yaklaşan ödeme',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.90),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 10),
+
+                  const Icon(
+                    Icons.receipt_long_outlined,
+                    color: Colors.white,
+                    size: 40,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAddButton() {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(13),
+        gradient: busy
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [AppColors.primary, AppColors.primaryDark],
+              ),
+      ),
+      child: FilledButton.icon(
+        onPressed: busy ? null : onAdd,
+        icon: const Icon(Icons.add_rounded, size: 21),
+        label: const Text('Fatura Ekle'),
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 46),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(BuildContext context, UpcomingBillModel bill) {
+    final theme = Theme.of(context);
+    final status = bill.statusAt(now);
+    final color = _statusColor(context, status);
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: colors.primary,
+        color: color.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Bekleyen toplam ödeme',
-            style: TextStyle(color: colors.onPrimary),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            formatExpenseAmount(_totalKurus),
-            key: const ValueKey('upcoming-bills-total'),
-            style: theme.textTheme.headlineMedium?.copyWith(
-              color: colors.onPrimary,
-              fontWeight: FontWeight.bold,
+      child: Text(
+        bill.statusLabelAt(now),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInformation(
+    BuildContext context, {
+    required IconData icon,
+    required String text,
+  }) {
+    final theme = Theme.of(context);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: AppColors.textSecondary, size: 17),
+
+        const SizedBox(width: 6),
+
+        Flexible(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 12),
-          Text(
-            '${bills.length} bekleyen fatura',
-            style: TextStyle(color: colors.onPrimary),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '$_urgentCount acil veya yaklaşan ödeme',
-            style: TextStyle(color: colors.onPrimary),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildBillCard(BuildContext context, UpcomingBillModel bill) {
     final theme = Theme.of(context);
 
-    final status = bill.statusAt(now);
-    final color = _statusColor(context, status);
-
     final canManage = isOwner || bill.createdBy == currentUserId;
 
     return Card(
       key: ValueKey('upcoming-bill-${bill.id}'),
-      elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
+      elevation: 1,
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: AppColors.primary.withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        side: const BorderSide(color: AppColors.border, width: 0.8),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.10),
+                    color: const Color(0xFFFCEDDF),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
-                    Icons.receipt_long,
-                    color: theme.colorScheme.primary,
+                  child: const Icon(
+                    Icons.receipt_long_outlined,
+                    color: Color(0xFFD97706),
+                    size: 24,
                   ),
                 ),
-                const SizedBox(width: 12),
+
+                const SizedBox(width: 11),
+
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(bill.title, style: theme.textTheme.titleMedium),
+                      Text(
+                        bill.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+
                       const SizedBox(height: 4),
+
                       Text(
                         bill.billTypeLabel,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              formatExpenseAmount(bill.amountKurus),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Son ödeme: '
-              '${formatUpcomingBillDate(bill.dueDate)}',
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${bill.participantCount} katılımcı',
-              style: theme.textTheme.bodySmall,
-            ),
+
             const SizedBox(height: 12),
+
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Text(
-                bill.statusLabelAt(now),
-                style: TextStyle(color: color, fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: busy ? null : () => onPay(bill),
-                icon: const Icon(Icons.check),
-                label: const Text('Ödendi Olarak İşaretle'),
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: _softBackground,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    formatExpenseAmount(bill.amountKurus),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: _headingColor,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+
+                  _buildStatusBadge(context, bill),
+                ],
               ),
             ),
-            if (canManage)
+
+            const SizedBox(height: 13),
+
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                _buildInformation(
+                  context,
+                  icon: Icons.calendar_today_outlined,
+                  text:
+                      'Son ödeme: '
+                      '${formatUpcomingBillDate(bill.dueDate)}',
+                ),
+
+                _buildInformation(
+                  context,
+                  icon: Icons.people_outline,
+                  text: '${bill.participantCount} katılımcı',
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 13),
+
+            const Divider(height: 1, color: AppColors.border),
+
+            const SizedBox(height: 12),
+
+            FilledButton.icon(
+              onPressed: busy ? null : () => onPay(bill),
+              icon: const Icon(Icons.check_circle_outline, size: 19),
+              label: const Text('Ödendi Olarak İşaretle'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 43),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+
+            if (canManage) ...[
+              const SizedBox(height: 4),
+
               Wrap(
+                alignment: WrapAlignment.end,
                 spacing: 8,
+                runSpacing: 6,
                 children: [
                   TextButton.icon(
                     onPressed: busy ? null : () => onEdit(bill),
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(Icons.edit_outlined, size: 17),
                     label: const Text('Düzenle'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                    ),
                   ),
+
                   TextButton.icon(
                     onPressed: busy ? null : () => onDelete(bill),
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_outline, size: 17),
                     label: const Text('Sil'),
                     style: TextButton.styleFrom(
                       foregroundColor: theme.colorScheme.error,
@@ -530,14 +754,92 @@ class UpcomingBillListView extends StatelessWidget {
                   ),
                 ],
               ),
+            ],
           ],
         ),
       ),
     );
   }
 
+  Widget _buildEmptyState(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 1,
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: AppColors.primary.withValues(alpha: 0.10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.border, width: 0.8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+        child: Column(
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: _softBackground,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Icon(
+                Icons.receipt_long_outlined,
+                size: 36,
+                color: AppColors.primary,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            Text(
+              'Bekleyen fatura bulunmuyor.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: _headingColor,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDescription(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: AppColors.textHint),
+
+          const SizedBox(width: 8),
+
+          Expanded(
+            child: Text(
+              'Bekleyen faturalar harcama ve borç toplamlarına '
+              'dahil edilmez. Yalnızca ödendi olarak kaydedilen '
+              'faturalar giderlere aktarılır.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     final sortedBills = bills.toList()
       ..sort((first, second) {
         final comparison = first.dueDate.compareTo(second.dueDate);
@@ -546,40 +848,53 @@ class UpcomingBillListView extends StatelessWidget {
       });
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       children: [
         _buildSummary(context),
+
+        const SizedBox(height: 14),
+
+        _buildAddButton(),
+
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: busy ? null : onAdd,
-          icon: const Icon(Icons.add),
-          label: const Text('Fatura Ekle'),
-        ),
-        const SizedBox(height: 16),
+
         if (busy) ...[
-          const LinearProgressIndicator(),
+          const LinearProgressIndicator(color: AppColors.primary),
           const SizedBox(height: 12),
         ],
+
         if (sortedBills.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Column(
-              children: [
-                Icon(Icons.receipt_long, size: 48),
-                SizedBox(height: 16),
-                Text('Bekleyen fatura bulunmuyor.'),
-              ],
-            ),
-          )
-        else
+          _buildEmptyState(context)
+        else ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Bekleyen faturalar',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: _headingColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+
+              Text(
+                '${sortedBills.length} kayıt',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
           for (final bill in sortedBills) _buildBillCard(context, bill),
-        const SizedBox(height: 16),
-        const Text(
-          'Bekleyen faturalar harcama ve borç toplamlarına '
-          'dahil edilmez. Yalnızca ödendi olarak kaydedilen '
-          'faturalar giderlere aktarılır.',
-          textAlign: TextAlign.center,
-        ),
+        ],
+
+        const SizedBox(height: 12),
+
+        _buildDescription(context),
       ],
     );
   }

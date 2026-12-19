@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../models/house_member_model.dart';
 import '../../services/recurring_bill_generation_service.dart';
 
@@ -43,6 +44,9 @@ class _RecurringBillGenerationPanelState
   String? _error;
 
   int _version = 0;
+
+  static const Color _headingColor = Color(0xFF29106A);
+  static const Color _softBackground = Color(0xFFF0ECFA);
 
   bool get _busy => widget.busy || _generating || _openingTemplates;
 
@@ -172,25 +176,132 @@ class _RecurringBillGenerationPanelState
     await _generate();
   }
 
+  Widget _buildTemplatesButton() {
+    return OutlinedButton.icon(
+      onPressed: _busy ? null : _openTemplates,
+      icon: const Icon(Icons.repeat_rounded, size: 18),
+      label: const Text('Tekrarlanan Faturalar', textAlign: TextAlign.center),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.primary,
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+        side: const BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Widget _buildCheckButton() {
+    return TextButton.icon(
+      onPressed: _busy ? null : _generate,
+      icon: const Icon(Icons.sync_rounded, size: 18),
+      label: const Text(
+        'Aylık Faturaları Kontrol Et',
+        textAlign: TextAlign.center,
+      ),
+      style: TextButton.styleFrom(
+        backgroundColor: _softBackground,
+        foregroundColor: AppColors.primaryDark,
+        disabledBackgroundColor: AppColors.border,
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Widget _buildLoading(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: _softBackground,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.sync_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+
+              const SizedBox(width: 8),
+
+              Expanded(
+                child: Text(
+                  'Aylık faturalar kontrol ediliyor...',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 9),
+
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: const LinearProgressIndicator(
+              minHeight: 4,
+              color: AppColors.primary,
+              backgroundColor: AppColors.lightLavender,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildError(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: AppColors.errorLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline, size: 19, color: AppColors.error),
+
+          const SizedBox(width: 8),
+
+          Expanded(
+            child: Text(
+              _error!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildResult(BuildContext context) {
     final theme = Theme.of(context);
 
     if (_generating) {
-      return const Column(
-        children: [
-          LinearProgressIndicator(),
-          SizedBox(height: 8),
-          Text('Aylık faturalar kontrol ediliyor...'),
-        ],
-      );
+      return _buildLoading(context);
     }
 
     if (_error != null) {
-      return Text(
-        _error!,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: theme.colorScheme.error),
-      );
+      return _buildError(context);
     }
 
     final result = _result;
@@ -216,26 +327,71 @@ class _RecurringBillGenerationPanelState
       message = 'Bu dönem için yeni fatura bulunmuyor.';
     }
 
+    final Color statusColor;
+    final Color backgroundColor;
+    final IconData statusIcon;
+
+    if (result.hasErrors) {
+      statusColor = AppColors.error;
+      backgroundColor = AppColors.errorLight;
+      statusIcon = Icons.error_outline;
+    } else if (result.generatedCount > 0) {
+      statusColor = const Color(0xFF15803D);
+      backgroundColor = AppColors.successLight;
+      statusIcon = Icons.check_circle_outline;
+    } else {
+      statusColor = AppColors.primary;
+      backgroundColor = _softBackground;
+      statusIcon = Icons.info_outline;
+    }
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: result.hasErrors
-            ? theme.colorScheme.errorContainer
-            : theme.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(12),
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: statusColor.withValues(alpha: 0.10)),
       ),
-      child: Column(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Dönem: $period', style: theme.textTheme.labelMedium),
-          const SizedBox(height: 6),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: result.hasErrors
-                  ? theme.colorScheme.onErrorContainer
-                  : theme.colorScheme.onPrimaryContainer,
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(statusIcon, color: statusColor, size: 19),
+          ),
+
+          const SizedBox(width: 10),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Dönem: $period',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: result.hasErrors ? statusColor : _headingColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+
+                const SizedBox(height: 4),
+
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: result.hasErrors
+                        ? statusColor
+                        : AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -246,27 +402,40 @@ class _RecurringBillGenerationPanelState
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _busy ? null : _openTemplates,
-              icon: const Icon(Icons.repeat),
-              label: const Text('Tekrarlanan Faturalar'),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 280) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildTemplatesButton(),
+                    const SizedBox(height: 8),
+                    _buildCheckButton(),
+                  ],
+                );
+              }
+
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _buildTemplatesButton()),
+
+                    const SizedBox(width: 8),
+
+                    Expanded(child: _buildCheckButton()),
+                  ],
+                ),
+              );
+            },
           ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            child: TextButton.icon(
-              onPressed: _busy ? null : _generate,
-              icon: const Icon(Icons.sync),
-              label: const Text('Aylık Faturaları Kontrol Et'),
-            ),
-          ),
-          const SizedBox(height: 8),
+
+          const SizedBox(height: 10),
+
           _buildResult(context),
         ],
       ),

@@ -15,6 +15,7 @@ import 'expense_form_dialog.dart';
 import 'settlement_debt_view.dart';
 import 'expense_analysis_view.dart';
 import 'upcoming_bill_view.dart';
+import '../../core/theme/app_colors.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -48,7 +49,21 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Gider Yönetimi')),
+      backgroundColor: const Color(0xFFF8F6FC),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF8F6FC),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: const Text(
+          'Gider Yönetimi',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+            color: Color(0xFF29106A),
+          ),
+        ),
+      ),
       body: StreamBuilder<User?>(
         stream: _authStream,
         builder: (context, snapshot) {
@@ -352,13 +367,34 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
 
   // Gider yönetimi sekmelerini oluşturur.
   Widget _buildTab({required String label, required int index}) {
+    final selected = _selectedTab == index;
+
     return Expanded(
       child: ChoiceChip(
         label: Center(
           child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
         ),
-        selected: _selectedTab == index,
+        selected: selected,
         showCheckmark: false,
+        selectedColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        disabledColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        pressElevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide.none,
+        ),
+        side: BorderSide.none,
+        labelStyle: TextStyle(
+          color: selected ? Colors.white : AppColors.primaryDark,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
         onSelected: (_) {
           setState(() {
             _selectedTab = index;
@@ -419,46 +455,58 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
             return Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Row(
-                    children: [
-                      _buildTab(label: 'Harcamalar', index: 0),
-                      const SizedBox(width: 8),
-                      _buildTab(label: 'Borçlar', index: 1),
-                      const SizedBox(width: 8),
-                      _buildTab(label: 'Analiz', index: 2),
-                    ],
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.softLavender,
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    child: Row(
+                      children: [
+                        _buildTab(label: 'Harcamalar', index: 0),
+
+                        const SizedBox(width: 4),
+
+                        _buildTab(label: 'Borçlar', index: 1),
+
+                        const SizedBox(width: 4),
+
+                        _buildTab(label: 'Analiz', index: 2),
+                      ],
+                    ),
                   ),
                 ),
+
                 Expanded(
                   child: IndexedStack(
                     index: _selectedTab,
                     children: [
                       Column(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  setState(() {
-                                    _showUpcomingBills = !_showUpcomingBills;
-                                  });
-                                },
-                                icon: Icon(
-                                  _showUpcomingBills
-                                      ? Icons.arrow_back
-                                      : Icons.receipt_long,
-                                ),
-                                label: Text(
-                                  _showUpcomingBills
-                                      ? 'Harcamalara Dön'
-                                      : 'Yaklaşan Faturalar',
+                          if (_showUpcomingBills)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      _showUpcomingBills = false;
+                                    });
+                                  },
+                                  icon: const Icon(Icons.arrow_back, size: 20),
+                                  label: const Text('Harcamalara Dön'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.primaryDark,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+
                           Expanded(
                             child: _showUpcomingBills
                                 ? UpcomingBillView(
@@ -470,6 +518,11 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
                                     expenses: expenses,
                                     members: members,
                                     currentUserId: widget.userId,
+                                    onShowUpcomingBills: () {
+                                      setState(() {
+                                        _showUpcomingBills = true;
+                                      });
+                                    },
                                     onAdd: (category) {
                                       if (!_deleting) {
                                         _addExpense(members, category);
@@ -485,12 +538,14 @@ class _ExpenseHouseViewState extends State<_ExpenseHouseView> {
                           ),
                         ],
                       ),
+
                       SettlementDebtView(
                         houseId: widget.houseId,
                         currentUserId: widget.userId,
                         expenses: expenses,
                         members: members,
                       ),
+
                       ExpenseAnalysisView(
                         houseId: widget.houseId,
                         currentUserId: widget.userId,

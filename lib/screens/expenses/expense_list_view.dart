@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../models/expense_model.dart';
 import '../../models/house_member_model.dart';
 
@@ -24,6 +25,7 @@ class ExpenseListView extends StatefulWidget {
   final ValueChanged<ExpenseCategory?> onAdd;
   final ValueChanged<ExpenseModel> onEdit;
   final ValueChanged<ExpenseModel> onDelete;
+  final VoidCallback? onShowUpcomingBills;
 
   const ExpenseListView({
     super.key,
@@ -33,6 +35,7 @@ class ExpenseListView extends StatefulWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
+    this.onShowUpcomingBills,
   });
 
   @override
@@ -46,6 +49,7 @@ class _ExpenseListViewState extends State<ExpenseListView> {
 
   int _selectedMonth = -1;
   String _searchQuery = '';
+  bool _expensesExpanded = false;
 
   static const List<String> _monthNames = [
     'Ocak',
@@ -95,7 +99,6 @@ class _ExpenseListViewState extends State<ExpenseListView> {
     return 'Eski veya bilinmeyen üye';
   }
 
-  // Tarihi ay ve yıl bazında karşılaştırılabilir hale getirir.
   int _monthKey(DateTime date) {
     final local = date.toLocal();
 
@@ -129,7 +132,6 @@ class _ExpenseListViewState extends State<ExpenseListView> {
     return [-1, ...sorted];
   }
 
-  // Türkçe karakterleri arama için normalleştirir.
   String _normalizeSearch(String value) {
     return value
         .replaceAll('İ', 'i')
@@ -144,7 +146,6 @@ class _ExpenseListViewState extends State<ExpenseListView> {
         .trim();
   }
 
-  // Seçilen aya ait giderleri döndürür.
   List<ExpenseModel> get _periodExpenses {
     if (_selectedMonth == -1) {
       return widget.expenses;
@@ -155,7 +156,6 @@ class _ExpenseListViewState extends State<ExpenseListView> {
         .toList();
   }
 
-  // Ay, kategori ve arama filtrelerini birlikte uygular.
   List<ExpenseModel> get _filteredExpenses {
     final query = _normalizeSearch(_searchQuery);
 
@@ -239,56 +239,200 @@ class _ExpenseListViewState extends State<ExpenseListView> {
 
   Widget _buildSummary(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final expenses = _periodExpenses;
+    final radius = BorderRadius.circular(24);
 
     return Container(
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colors.primary,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: radius,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x2255449C),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Toplam ortak harcama',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  formatExpenseAmount(_totalAmount(expenses)),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: colors.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${_monthLabel(_selectedMonth)}'
-                  ' • ${expenses.length} gider',
-                  style: TextStyle(color: colors.onPrimary),
-                ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomLeft,
+              end: Alignment.topRight,
+              colors: [
+                AppColors.primaryDark,
+                AppColors.primary,
+                Color(0xFF9C75D5),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Icon(
-            Icons.account_balance_wallet_outlined,
-            size: 42,
-            color: colors.onPrimary,
+          child: Stack(
+            children: [
+              Positioned(
+                right: -34,
+                top: -78,
+                child: Container(
+                  width: 180,
+                  height: 180,
+                  decoration: const BoxDecoration(
+                    color: Color(0x28FFFFFF),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+
+              Positioned(
+                right: -16,
+                bottom: -112,
+                child: Container(
+                  width: 190,
+                  height: 190,
+                  decoration: const BoxDecoration(
+                    color: Color(0x20FFFFFF),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Toplam ortak harcama',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppColors.softLavender,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              formatExpenseAmount(_totalAmount(expenses)),
+                              style: theme.textTheme.headlineLarge?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          Text(
+                            '${_monthLabel(_selectedMonth)}'
+                            ' • ${expenses.length} gider',
+                            style: const TextStyle(
+                              color: AppColors.softLavender,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(width: 12),
+
+                    const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 44,
+                      color: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  // Aylık harcama filtresini oluşturur.
+  Widget _buildActionButtons(BuildContext context) {
+    final addButton = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF8271D3), AppColors.primaryDark],
+        ),
+      ),
+      child: FilledButton.icon(
+        onPressed: () => widget.onAdd(_selectedCategory),
+        icon: const Icon(Icons.add, size: 20),
+        label: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('Yeni Gider Ekle'),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+
+    if (widget.onShowUpcomingBills == null) {
+      return SizedBox(width: double.infinity, child: addButton);
+    }
+
+    final upcomingButton = OutlinedButton.icon(
+      onPressed: widget.onShowUpcomingBills,
+      icon: const Icon(Icons.receipt_long_outlined, size: 18),
+      label: const FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('Yaklaşan Faturalar'),
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primaryDark,
+        backgroundColor: Colors.white,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        side: const BorderSide(color: AppColors.secondary),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canFitSideBySide =
+            constraints.maxWidth >= 310 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 18;
+
+        if (!canFitSideBySide) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [addButton, const SizedBox(height: 8), upcomingButton],
+          );
+        }
+
+        return Row(
+          children: [
+            Expanded(child: addButton),
+            const SizedBox(width: 10),
+            Expanded(child: upcomingButton),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildMonthFilter(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
@@ -302,7 +446,9 @@ class _ExpenseListViewState extends State<ExpenseListView> {
       child: Row(
         children: [
           Icon(Icons.calendar_today_outlined, color: colors.primary),
+
           const SizedBox(width: 12),
+
           Expanded(
             child: DropdownButtonHideUnderline(
               child: DropdownButton<int>(
@@ -363,7 +509,6 @@ class _ExpenseListViewState extends State<ExpenseListView> {
 
   Widget _buildCategoryCard(BuildContext context, ExpenseCategory? category) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
 
     final isSelected = _selectedCategory == category;
     final color = _categoryColor(category);
@@ -375,12 +520,14 @@ class _ExpenseListViewState extends State<ExpenseListView> {
               .toList();
 
     return Material(
-      color: isSelected ? color.withValues(alpha: 0.10) : colors.surface,
+      color: isSelected ? color.withValues(alpha: 0.08) : AppColors.surface,
+      elevation: isSelected ? 0 : 1,
+      shadowColor: const Color(0x2055449C),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: isSelected ? color : colors.outlineVariant,
-          width: isSelected ? 2 : 1,
+          color: isSelected ? color : AppColors.border,
+          width: isSelected ? 1.5 : 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -389,56 +536,95 @@ class _ExpenseListViewState extends State<ExpenseListView> {
         onTap: () {
           setState(() {
             _selectedCategory = isSelected ? null : category;
+            _expensesExpanded = true;
           });
         },
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+          padding: const EdgeInsets.all(10),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final categoryIcon = Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(_categoryIcon(category), color: color, size: 22),
+              );
+
+              final trailingIcon = Icon(
+                isSelected ? Icons.check_circle : Icons.chevron_right,
+                color: color,
+                size: 16,
+              );
+
+              final details = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      _categoryIcon(category),
-                      color: color,
-                      size: 25,
+                  Text(
+                    _categoryLabel(category),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  const Spacer(),
-                  Icon(
-                    isSelected ? Icons.check_circle : Icons.chevron_right,
-                    color: color,
-                    size: 19,
+
+                  const SizedBox(height: 4),
+
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatExpenseAmount(_totalAmount(expenses)),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF29106A),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 3),
+
+                  Text(
+                    '${expenses.length} harcama',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _categoryLabel(category),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+              );
+
+              if (constraints.maxWidth < 130 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 18) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [categoryIcon, const Spacer(), trailingIcon]),
+
+                    const SizedBox(height: 10),
+
+                    details,
+                  ],
+                );
+              }
+
+              return ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 76),
+                child: Row(
+                  children: [
+                    categoryIcon,
+                    const SizedBox(width: 9),
+                    Expanded(child: details),
+                    trailingIcon,
+                  ],
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                formatExpenseAmount(_totalAmount(expenses)),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${expenses.length} harcama',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -540,7 +726,9 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                   ),
                   child: Icon(_categoryIcon(expense.category), color: color),
                 ),
+
                 const SizedBox(width: 12),
+
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,12 +739,16 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+
                       const SizedBox(height: 5),
+
                       Text(
                         expense.billTypeLabel ?? expense.categoryLabel,
                         style: TextStyle(color: color),
                       ),
+
                       const SizedBox(height: 5),
+
                       Text(
                         'Ödeyen: ${_memberName(expense.paidBy)}',
                         style: theme.textTheme.bodySmall,
@@ -566,7 +758,9 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                 ),
               ],
             ),
+
             const SizedBox(height: 12),
+
             Align(
               alignment: Alignment.centerRight,
               child: Text(
@@ -577,7 +771,9 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                 ),
               ),
             ),
+
             const Divider(height: 24),
+
             Wrap(
               spacing: 16,
               runSpacing: 8,
@@ -590,13 +786,16 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                       size: 15,
                       color: colors.onSurfaceVariant,
                     ),
+
                     const SizedBox(width: 5),
+
                     Text(
                       _formatDate(expense.expenseDate),
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),
+
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -605,13 +804,16 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                       size: 16,
                       color: colors.onSurfaceVariant,
                     ),
+
                     const SizedBox(width: 5),
+
                     Text(
                       '${expense.participantCount} katılımcı',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),
+
                 if (expense.dueDate != null)
                   Text(
                     'Son tarih: ${_formatDate(expense.dueDate!)}',
@@ -619,6 +821,7 @@ class _ExpenseListViewState extends State<ExpenseListView> {
                   ),
               ],
             ),
+
             if (_canManage(expense)) ...[
               const Divider(height: 24),
               _buildExpenseActions(context, expense),
@@ -631,7 +834,6 @@ class _ExpenseListViewState extends State<ExpenseListView> {
 
   Widget _buildEmptyState(BuildContext context) {
     final theme = Theme.of(context);
-
     final hasExpenses = widget.expenses.isNotEmpty;
 
     return Padding(
@@ -643,19 +845,25 @@ class _ExpenseListViewState extends State<ExpenseListView> {
             size: 48,
             color: theme.colorScheme.primary,
           ),
+
           const SizedBox(height: 12),
+
           Text(
             hasExpenses ? 'Gider bulunamadı' : 'Henüz gider kaydı yok',
             style: theme.textTheme.titleMedium,
           ),
+
           const SizedBox(height: 6),
+
           Text(
             hasExpenses
                 ? 'Seçilen filtrelere uygun gider bulunamadı.'
                 : 'Ortak harcamalarınız burada görünecek.',
             textAlign: TextAlign.center,
           ),
+
           const SizedBox(height: 16),
+
           if (_hasActiveFilters)
             OutlinedButton.icon(
               onPressed: _clearFilters,
@@ -682,58 +890,134 @@ class _ExpenseListViewState extends State<ExpenseListView> {
       padding: const EdgeInsets.all(16),
       children: [
         _buildSummary(context),
+
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => widget.onAdd(_selectedCategory),
-          icon: const Icon(Icons.add),
-          label: const Text('Yeni Gider Ekle'),
-        ),
+
+        _buildActionButtons(context),
+
         const SizedBox(height: 20),
+
         Text('Harcama dönemi', style: theme.textTheme.titleMedium),
+
         const SizedBox(height: 8),
+
         _buildMonthFilter(context),
+
         const SizedBox(height: 24),
+
         Text(
           'Gider kategorileri',
           style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF29106A),
           ),
         ),
+
         const SizedBox(height: 12),
+
         _buildCategories(context),
+
         const SizedBox(height: 24),
-        _buildSearchField(),
-        if (_hasActiveFilters)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _clearFilters,
-              icon: const Icon(Icons.filter_alt_off_outlined),
-              label: const Text('Filtreleri temizle'),
-            ),
+
+        Material(
+          color: AppColors.surface,
+          elevation: 1,
+          shadowColor: const Color(0x2055449C),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: AppColors.border),
           ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                _selectedCategory == null
-                    ? 'Tüm harcamalar'
-                    : '${_categoryLabel(_selectedCategory)} giderleri',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                _expensesExpanded = !_expensesExpanded;
+              });
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.softLavender,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.receipt_long_outlined,
+                      color: AppColors.primaryDark,
+                      size: 23,
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _selectedCategory == null
+                              ? 'Tüm harcamalar'
+                              : '${_categoryLabel(_selectedCategory)} giderleri',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF29106A),
+                          ),
+                        ),
+
+                        const SizedBox(height: 4),
+
+                        Text(
+                          '${filteredExpenses.length} kayıt',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  AnimatedRotation(
+                    turns: _expensesExpanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.primaryDark,
+                      size: 28,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Text('${filteredExpenses.length} kayıt'),
-          ],
+          ),
         ),
+
+        if (_expensesExpanded) ...[
+          const SizedBox(height: 12),
+
+          _buildSearchField(),
+
+          if (_hasActiveFilters)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _clearFilters,
+                icon: const Icon(Icons.filter_alt_off_outlined),
+                label: const Text('Filtreleri temizle'),
+              ),
+            ),
+
+          const SizedBox(height: 12),
+
+          if (filteredExpenses.isEmpty)
+            _buildEmptyState(context)
+          else
+            for (final expense in filteredExpenses)
+              _buildExpenseCard(context, expense),
+        ],
+
         const SizedBox(height: 12),
-        if (filteredExpenses.isEmpty)
-          _buildEmptyState(context)
-        else
-          for (final expense in filteredExpenses)
-            _buildExpenseCard(context, expense),
       ],
     );
   }
