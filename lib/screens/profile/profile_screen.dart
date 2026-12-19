@@ -548,7 +548,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               height: 145,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.20),
+                color: Colors.white.withValues(alpha: 0.20),
               ),
             ),
           ),
@@ -560,7 +560,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               height: 150,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primary.withOpacity(0.08),
+                color: AppColors.primary.withValues(alpha: 0.08),
               ),
             ),
           ),
@@ -579,7 +579,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         color: Colors.white,
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withOpacity(0.15),
+                            color: AppColors.primary.withValues(alpha: 0.15),
                             blurRadius: 18,
                             offset: const Offset(0, 6),
                           ),
@@ -665,7 +665,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildPersonalInfo(UserModel user) {
     return Card(
       elevation: 2,
-      shadowColor: AppColors.primary.withOpacity(0.07),
+      shadowColor: AppColors.primary.withValues(alpha: 0.07),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
       ),
@@ -728,7 +728,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildAccountInfo(UserModel user) {
     return Card(
       elevation: 2,
-      shadowColor: AppColors.primary.withOpacity(0.07),
+      shadowColor: AppColors.primary.withValues(alpha: 0.07),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
       ),
@@ -837,7 +837,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               height: 190,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.lightLavender.withOpacity(0.25),
+                color: AppColors.lightLavender.withValues(alpha: 0.25),
               ),
             ),
           ),
@@ -875,7 +875,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Card(
                         elevation: 2,
                         shadowColor:
-                        AppColors.primary.withOpacity(0.07),
+                        AppColors.primary.withValues(alpha: 0.07),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(22),
                         ),

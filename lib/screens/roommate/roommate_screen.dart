@@ -681,7 +681,7 @@ class _RoommateScreenState extends State<RoommateScreen> {
                     child: Icon(
                       Icons.home_work_outlined,
                       size: 120,
-                      color: AppColors.primary.withOpacity(0.13),
+                      color: AppColors.primary.withValues(alpha: 0.13),
                     ),
                   ),
                   Column(

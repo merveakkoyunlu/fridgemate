@@ -1,5 +1,5 @@
-
 import 'package:material_ui/material_ui.dart';
+
 import '../../models/task_model.dart';
 
 enum _TaskCardAction { edit, assign, delete }
@@ -44,25 +44,24 @@ class _TaskCardState extends State<TaskCard> {
 
   bool get _canManage =>
       widget.task.isPending &&
-          (widget.isHouseOwner ||
-              widget.task.isCreatedBy(widget.currentUserId));
+      (widget.isHouseOwner || widget.task.isCreatedBy(widget.currentUserId));
 
   bool get _canComplete =>
       widget.task.isPending &&
-          widget.task.isAssignedTo(widget.currentUserId) &&
-          widget.onComplete != null;
+      widget.task.isAssignedTo(widget.currentUserId) &&
+      widget.onComplete != null;
 
   bool get _canSmartAssign =>
       _canManage &&
-          widget.task.isUnassigned &&
-          widget.task.dueDate.isAfter(DateTime.now()) &&
-          widget.onSmartAssign != null;
+      widget.task.isUnassigned &&
+      widget.task.dueDate.isAfter(DateTime.now()) &&
+      widget.onSmartAssign != null;
 
   bool get _hasMenuActions =>
       _canManage &&
-          (widget.onEdit != null ||
-              widget.onAssign != null ||
-              widget.onDelete != null);
+      (widget.onEdit != null ||
+          widget.onAssign != null ||
+          widget.onDelete != null);
 
   String get _assigneeLabel {
     if (widget.task.isUnassigned) return 'Atanmamış';
@@ -150,17 +149,12 @@ class _TaskCardState extends State<TaskCard> {
         if (widget.onAssign != null)
           PopupMenuItem(
             value: _TaskCardAction.assign,
-            child: Text(
-              widget.task.isAssigned ? 'Atamayı yönet' : 'Görev ata',
-            ),
+            child: Text(widget.task.isAssigned ? 'Atamayı yönet' : 'Görev ata'),
           ),
         if (widget.onDelete != null)
           PopupMenuItem(
             value: _TaskCardAction.delete,
-            child: Text(
-              'Sil',
-              style: TextStyle(color: colors.error),
-            ),
+            child: Text('Sil', style: TextStyle(color: colors.error)),
           ),
       ],
     );
@@ -172,10 +166,7 @@ class _TaskCardState extends State<TaskCard> {
     required IconData icon,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(8),
@@ -206,20 +197,13 @@ class _TaskCardState extends State<TaskCard> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          icon,
-          size: 15,
-          color: color ?? Colors.blueGrey,
-        ),
+        Icon(icon, size: 15, color: color ?? Colors.blueGrey),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             text,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              color: color ?? Colors.blueGrey,
-            ),
+            style: TextStyle(fontSize: 11, color: color ?? Colors.blueGrey),
           ),
         ),
       ],
@@ -265,21 +249,15 @@ class _TaskCardState extends State<TaskCard> {
 
   Widget _buildExpandedDetails() {
     final task = widget.task;
-    final statusColor = _statusColor(
-      Theme.of(context).colorScheme,
-    );
+    final statusColor = _statusColor(Theme.of(context).colorScheme);
 
     final creatorName =
         widget.createdByName ??
-            (task.createdBy == widget.currentUserId
-                ? 'Siz'
-                : 'Ev üyesi');
+        (task.createdBy == widget.currentUserId ? 'Siz' : 'Ev üyesi');
 
     final completerName =
         widget.completedByName ??
-            (task.completedBy == widget.currentUserId
-                ? 'Siz'
-                : 'Ev üyesi');
+        (task.completedBy == widget.currentUserId ? 'Siz' : 'Ev üyesi');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,15 +302,21 @@ class _TaskCardState extends State<TaskCard> {
             color: statusColor,
           ),
         ],
+      ],
+    );
+  }
 
+  Widget _buildActions() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (_canSmartAssign) ...[
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: widget.isBusy
-                  ? null
-                  : widget.onSmartAssign,
+              key: ValueKey('smart-assign-${widget.task.id}'),
+              onPressed: widget.isBusy ? null : widget.onSmartAssign,
               icon: const Icon(Icons.auto_awesome, size: 18),
               label: const Text('Akıllı Ata'),
             ),
@@ -344,23 +328,15 @@ class _TaskCardState extends State<TaskCard> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: widget.isBusy
-                  ? null
-                  : widget.onComplete,
+              onPressed: widget.isBusy ? null : widget.onComplete,
               icon: widget.isBusy
                   ? const SizedBox(
-                width: 17,
-                height: 17,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                ),
-              )
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.check),
-              label: Text(
-                widget.isBusy
-                    ? 'İşlem yapılıyor...'
-                    : 'Tamamla',
-              ),
+              label: Text(widget.isBusy ? 'İşlem yapılıyor...' : 'Tamamla'),
             ),
           ),
         ],
@@ -389,10 +365,7 @@ class _TaskCardState extends State<TaskCard> {
           });
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 11,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -406,11 +379,7 @@ class _TaskCardState extends State<TaskCard> {
                       color: statusColor.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(
-                      _statusIcon,
-                      color: statusColor,
-                      size: 19,
-                    ),
+                    child: Icon(_statusIcon, color: statusColor, size: 19),
                   ),
                   const SizedBox(width: 9),
 
@@ -468,7 +437,8 @@ class _TaskCardState extends State<TaskCard> {
                     icon: _statusIcon,
                   ),
                   _buildTag(
-                    text: '${widget.task.weight} / 5 · ${widget.task.weightLabel}',
+                    text:
+                        '${widget.task.weight} / 5 · ${widget.task.weightLabel}',
                     color: colors.primary,
                     icon: Icons.bar_chart_rounded,
                   ),
@@ -486,11 +456,13 @@ class _TaskCardState extends State<TaskCard> {
 
                   final dueDate = _buildCompactInfo(
                     icon: Icons.calendar_today_outlined,
-                    text: _formatDate(widget.task.dueDate),
-                    color: widget.task.isOverdue
-                        ? colors.error
-                        : null,
+                    text: 'Son tarih: ${_formatDate(widget.task.dueDate)}',
+                    color: widget.task.isOverdue ? colors.error : null,
                   );
+
+                  if (_statusLabel == _assigneeLabel) {
+                    return dueDate;
+                  }
 
                   if (constraints.maxWidth > 420) {
                     return Row(
@@ -504,23 +476,21 @@ class _TaskCardState extends State<TaskCard> {
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      assignee,
-                      const SizedBox(height: 5),
-                      dueDate,
-                    ],
+                    children: [assignee, const SizedBox(height: 5), dueDate],
                   );
                 },
               ),
 
-              AnimatedCrossFade(
-                firstChild: const SizedBox(width: double.infinity),
-                secondChild: _buildExpandedDetails(),
-                crossFadeState: _expanded
-                    ? CrossFadeState.showSecond
-                    : CrossFadeState.showFirst,
+              AnimatedSize(
                 duration: const Duration(milliseconds: 200),
+                alignment: Alignment.topCenter,
+                child: _expanded
+                    ? _buildExpandedDetails()
+                    : const SizedBox(width: double.infinity),
               ),
+
+              if (_canSmartAssign || _canComplete || widget.isBusy)
+                _buildActions(),
             ],
           ),
         ),

@@ -2,14 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fridgemate/core/theme/app_theme.dart';
+import 'package:fridgemate/models/user_model.dart';
 import 'package:fridgemate/screens/home/main_screen.dart';
 import 'package:fridgemate/screens/house/house_screen.dart';
 import 'package:fridgemate/screens/house/house_entry_view.dart';
 import 'package:fridgemate/services/house_service.dart';
-
-// ==================================================
-// 1. SAHTE SERVIS VE PROFIL EKRANI
-// ==================================================
 
 class FakeHouseService implements HouseService {
   @override
@@ -35,17 +32,20 @@ class FakeProfileScreen extends StatelessWidget {
   }
 }
 
-// ==================================================
-// 2. TEST YARDIMCI FONKSIYONLARI
-// ==================================================
-
 Widget buildTestApp() {
+  final user = UserModel(
+    uid: 'test-user',
+    firstName: 'Test',
+    lastName: 'Kullanıcı',
+    email: 'test@example.com',
+  );
+
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: AppTheme.lightTheme,
-
     home: MainScreen(
       currentUserIdProvider: () => null,
+      userStream: Stream<UserModel>.value(user),
       notificationBell: const SizedBox.shrink(),
 
       roommateScreen: const Center(child: Text('Test Ev Arkadaşı Ekranı')),
@@ -62,52 +62,61 @@ Widget buildTestApp() {
   );
 }
 
-Future<void> openQuickAccess(WidgetTester tester, String title) async {
-  final card = find.text(title);
-
-  await tester.ensureVisible(card);
-  await tester.pumpAndSettle();
-
-  await tester.tap(card);
+Future<void> pumpHome(WidgetTester tester) async {
+  await tester.pumpWidget(buildTestApp());
   await tester.pumpAndSettle();
 }
 
-// ==================================================
-// 3. NAVIGASYON TESTLERI
-// ==================================================
+Future<void> openHouse(WidgetTester tester) async {
+  final button = find.text('Ortak Evim');
+
+  expect(button, findsOneWidget);
+
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
+Future<void> openProfile(WidgetTester tester) async {
+  final button = find.byTooltip('Profilim');
+
+  expect(button, findsOneWidget);
+
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  group('HomeScreen hizli erisim testleri', () {
-    // TEST 1
-    testWidgets('Hizli erisim kartlari goruntulenir', (tester) async {
-      await tester.pumpWidget(buildTestApp());
+  group('HomeScreen navigasyon testleri', () {
+    testWidgets('Ana sayfa ve erisim butonlari goruntulenir', (tester) async {
+      await pumpHome(tester);
 
-      expect(find.text('Hızlı Erişim'), findsOneWidget);
+      expect(find.text('FridgeMate'), findsOneWidget);
+
+      expect(find.text('Merhaba, Test! 👋'), findsOneWidget);
+
+      expect(find.text('Ortak evini oluştur!'), findsOneWidget);
 
       expect(find.text('Ortak Evim'), findsOneWidget);
 
-      expect(find.text('Ev ve üye yönetimi'), findsOneWidget);
+      expect(find.byTooltip('Profilim'), findsOneWidget);
 
-      expect(find.text('Profilim'), findsOneWidget);
-
-      expect(find.text('Kişisel bilgiler ve tercihler'), findsOneWidget);
+      expect(find.byTooltip('Mesajlar'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Ortak Evim'));
       await tester.pumpAndSettle();
 
       expect(find.text('Ortak Evim').hitTestable(), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Profilim'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Profilim').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Profilim').hitTestable(), findsOneWidget);
     });
 
-    // TEST 2
     testWidgets('Ortak Evim ekranina gecis yapilir', (tester) async {
-      await tester.pumpWidget(buildTestApp());
+      await pumpHome(tester);
 
-      await openQuickAccess(tester, 'Ortak Evim');
+      await openHouse(tester);
 
       expect(find.byType(HouseScreen), findsOneWidget);
 
@@ -120,11 +129,10 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
     });
 
-    // TEST 3
     testWidgets('Ev yonetiminden ana sayfaya donulur', (tester) async {
-      await tester.pumpWidget(buildTestApp());
+      await pumpHome(tester);
 
-      await openQuickAccess(tester, 'Ortak Evim');
+      await openHouse(tester);
 
       expect(find.byType(HouseScreen), findsOneWidget);
 
@@ -133,7 +141,9 @@ void main() {
 
       expect(find.byType(HouseScreen), findsNothing);
 
-      expect(find.text('Hızlı Erişim'), findsOneWidget);
+      expect(find.text('Merhaba, Test! 👋'), findsOneWidget);
+
+      expect(find.text('Ortak Evim'), findsOneWidget);
 
       expect(find.byType(NavigationBar), findsOneWidget);
 
@@ -144,11 +154,10 @@ void main() {
       expect(navigationBar.selectedIndex, 0);
     });
 
-    // TEST 4
     testWidgets('Profilim ekranina gecis yapilir', (tester) async {
-      await tester.pumpWidget(buildTestApp());
+      await pumpHome(tester);
 
-      await openQuickAccess(tester, 'Profilim');
+      await openProfile(tester);
 
       expect(find.byType(FakeProfileScreen), findsOneWidget);
 
@@ -159,11 +168,10 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
     });
 
-    // TEST 5
     testWidgets('Profil ekranindan ana sayfaya donulur', (tester) async {
-      await tester.pumpWidget(buildTestApp());
+      await pumpHome(tester);
 
-      await openQuickAccess(tester, 'Profilim');
+      await openProfile(tester);
 
       expect(find.byType(FakeProfileScreen), findsOneWidget);
 
@@ -172,7 +180,9 @@ void main() {
 
       expect(find.byType(FakeProfileScreen), findsNothing);
 
-      expect(find.text('Hızlı Erişim'), findsOneWidget);
+      expect(find.text('Merhaba, Test! 👋'), findsOneWidget);
+
+      expect(find.byTooltip('Profilim'), findsOneWidget);
 
       expect(find.byType(NavigationBar), findsOneWidget);
 

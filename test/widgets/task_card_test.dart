@@ -222,7 +222,10 @@ void main() {
 
       expect(find.text('Tamamlandı'), findsOneWidget);
 
-      expect(findRichTextContaining('Tamamlanma:'), findsOneWidget);
+      await tester.tap(find.text(task.title));
+      await tester.pumpAndSettle();
+
+      expect(findRichTextContaining('Tamamlanma zamanı:'), findsOneWidget);
 
       expect(find.text('Tamamla'), findsNothing);
 

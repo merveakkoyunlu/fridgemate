@@ -5,29 +5,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:fridgemate/app.dart';
+import 'package:fridgemate/models/user_model.dart';
 import 'package:fridgemate/screens/home/home_screen.dart';
 
 void main() {
   group('FridgeMate uygulama testleri', () {
     testWidgets('Ana sayfa dogru goruntuleniyor', (WidgetTester tester) async {
+      final user = UserModel(
+        uid: 'test-user',
+        firstName: 'Test',
+        lastName: 'Kullanıcı',
+        email: 'test@example.com',
+      );
+
       await tester.pumpWidget(
         MaterialApp(
           home: HomeScreen(
             currentUserIdProvider: () => null,
+            userStream: Stream<UserModel>.value(user),
             notificationBell: const SizedBox.shrink(),
           ),
         ),
       );
 
+      await tester.pumpAndSettle();
+
       expect(find.text('FridgeMate'), findsWidgets);
 
-      expect(find.text('Hızlı Erişim'), findsOneWidget);
+      expect(find.text('Merhaba, Test! 👋'), findsOneWidget);
+
+      expect(find.text('Ortak evini oluştur!'), findsOneWidget);
 
       expect(find.text('Ortak Evim'), findsOneWidget);
 
-      expect(find.text('Profilim'), findsOneWidget);
+      expect(find.byTooltip('Profilim'), findsOneWidget);
 
-      expect(find.byIcon(Icons.logout), findsOneWidget);
+      expect(find.byTooltip('Mesajlar'), findsOneWidget);
     });
 
     testWidgets('Oturum kontrolunde yuklenme ekrani goruntuleniyor', (

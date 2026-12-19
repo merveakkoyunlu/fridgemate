@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/navigation/main_navigation.dart';
+import '../../models/user_model.dart';
 
 import '../tasks/tasks_screen.dart';
 import '../shopping/shopping_screen.dart';
@@ -19,6 +20,7 @@ class MainScreen extends StatelessWidget {
   final Widget profileScreen;
   final Widget tasksScreen;
   final String? Function()? currentUserIdProvider;
+  final Stream<UserModel>? userStream;
   final Widget notificationBell;
 
   const MainScreen({
@@ -28,30 +30,27 @@ class MainScreen extends StatelessWidget {
     this.profileScreen = const ProfileScreen(),
     this.tasksScreen = const TasksScreen(),
     this.currentUserIdProvider,
+    this.userStream,
     this.notificationBell = const NotificationBell(),
   });
 
   @override
   Widget build(BuildContext context) {
     return MainNavigation(
-      // Ana sayfa
       homeScreen: HomeScreen(
         houseScreen: houseScreen,
         profileScreen: profileScreen,
         currentUserIdProvider: currentUserIdProvider,
+        userStream: userStream,
         notificationBell: notificationBell,
       ),
 
-      // Görev yönetimi
       tasksScreen: tasksScreen,
 
-      // Alışveriş yönetimi
       shoppingScreen: const ShoppingScreen(),
 
-      // Gider yönetimi
       expensesScreen: const ExpensesScreen(),
 
-      // Ev arkadaşı yönetimi
       roommateScreen: roommateScreen,
     );
   }
