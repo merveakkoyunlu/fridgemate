@@ -15,6 +15,8 @@ import 'task_service.dart';
 import 'roommate_request_service.dart';
 import 'roommate_chat_service.dart';
 import 'upcoming_bill_service.dart';
+import '../models/expense_model.dart';
+import 'expense_service.dart';
 
 class NotificationFeed extends ChangeNotifier {
   final String userId;
@@ -25,6 +27,7 @@ class NotificationFeed extends ChangeNotifier {
   final _requestService = RoommateRequestService();
   final _chatService = RoommateChatService();
   final _billService = UpcomingBillService();
+  final _expenseService = ExpenseService();
 
   NotificationFeed({required this.userId});
 
@@ -32,6 +35,7 @@ class NotificationFeed extends ChangeNotifier {
 
   List<TaskModel> _tasks = [];
   List<UpcomingBillModel> _bills = [];
+  List<ExpenseModel> _expenses = [];
 
   List<RoommateRequest> _incomingRequests = [];
   List<RoommateRequest> _outgoingRequests = [];
@@ -131,11 +135,13 @@ class NotificationFeed extends ChangeNotifier {
 
     _stop('tasks');
     _stop('bills');
+    _stop('expenses');
 
     _houseId = houseId;
 
     _tasks = [];
     _bills = [];
+    _expenses = [];
 
     if (houseId == null || houseId.isEmpty) {
       return;
@@ -152,6 +158,14 @@ class NotificationFeed extends ChangeNotifier {
       () => _billService.watchBills(houseId),
       (bills) {
         _bills = bills;
+      },
+    );
+
+    _listen<List<ExpenseModel>>(
+      'expenses',
+      () => _expenseService.watchExpenses(houseId),
+      (expenses) {
+        _expenses = expenses;
       },
     );
   }
@@ -228,11 +242,18 @@ class NotificationFeed extends ChangeNotifier {
       referenceTime: now,
     );
 
+    final expenseNotifications = NotificationService.buildExpenseNotifications(
+      expenses: _expenses,
+      userId: userId,
+      referenceTime: now,
+    );
+
     _notifications = NotificationService.mergeNotifications(
       taskNotifications: taskNotifications,
       requestNotifications: requestNotifications,
       messageNotifications: messageNotifications,
       billNotifications: billNotifications,
+      expenseNotifications: expenseNotifications,
     );
 
     notifyListeners();
@@ -313,6 +334,9 @@ class NotificationFeed extends ChangeNotifier {
           if (key == 'bills') {
             _bills = [];
           }
+          if (key == 'expenses') {
+            _expenses = [];
+          }
 
           debugPrint('Bildirim dinleme hatası ($key): $error');
 
@@ -325,6 +349,9 @@ class NotificationFeed extends ChangeNotifier {
 
       if (key == 'bills') {
         _bills = [];
+      }
+      if (key == 'expenses') {
+        _expenses = [];
       }
 
       debugPrint('Bildirim başlatma hatası ($key): $error');
