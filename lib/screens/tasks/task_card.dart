@@ -1,24 +1,18 @@
-import 'package:material_ui/material_ui.dart';
 
+import 'package:material_ui/material_ui.dart';
 import '../../models/task_model.dart';
 
-// Gorev kartinda kullanilabilecek menu islemleri.
 enum _TaskCardAction { edit, assign, delete }
 
-class TaskCard extends StatelessWidget {
+class TaskCard extends StatefulWidget {
   final TaskModel task;
-
-  // Oturum acmis kullanici ve yetki bilgileri.
   final String currentUserId;
   final bool isHouseOwner;
-
-  // Gorevin atandigi uyenin gorunen adi.
   final String? assignedMemberName;
-
-  // Islem devam ederken tekrar islem yapilmasini engeller.
+  final String? createdByName;
+  final String? completedByName;
   final bool isBusy;
 
-  // Gorev islemleri.
   final VoidCallback? onEdit;
   final VoidCallback? onAssign;
   final VoidCallback? onSmartAssign;
@@ -31,6 +25,8 @@ class TaskCard extends StatelessWidget {
     required this.currentUserId,
     required this.isHouseOwner,
     this.assignedMemberName,
+    this.createdByName,
+    this.completedByName,
     this.isBusy = false,
     this.onEdit,
     this.onAssign,
@@ -39,156 +35,100 @@ class TaskCard extends StatelessWidget {
     this.onComplete,
   });
 
-  // ==================================================
-  // 1. YETKI KONTROLLERI
-  // ==================================================
+  @override
+  State<TaskCard> createState() => _TaskCardState();
+}
 
-  // Yalnizca bekleyen gorevler yonetilebilir.
-  // Ev yoneticisi veya gorevi olusturan kisi yetkilidir.
+class _TaskCardState extends State<TaskCard> {
+  bool _expanded = false;
+
   bool get _canManage =>
-      task.isPending && (isHouseOwner || task.isCreatedBy(currentUserId));
+      widget.task.isPending &&
+          (widget.isHouseOwner ||
+              widget.task.isCreatedBy(widget.currentUserId));
 
-  // Gorevi yalnizca atandigi kullanici tamamlayabilir.
   bool get _canComplete =>
-      task.isPending && task.isAssignedTo(currentUserId) && onComplete != null;
+      widget.task.isPending &&
+          widget.task.isAssignedTo(widget.currentUserId) &&
+          widget.onComplete != null;
 
-  // Akilli atama yalnizca atanmamis, bekleyen ve
-  // son teslim tarihi gecmemis gorevlerde kullanilir.
   bool get _canSmartAssign =>
       _canManage &&
-      task.isUnassigned &&
-      task.dueDate.isAfter(DateTime.now()) &&
-      onSmartAssign != null;
-  bool get _hasMenuActions =>
-      _canManage && (onEdit != null || onAssign != null || onDelete != null);
+          widget.task.isUnassigned &&
+          widget.task.dueDate.isAfter(DateTime.now()) &&
+          widget.onSmartAssign != null;
 
-  // ==================================================
-  // 2. GOSTERIM YARDIMCILARI
-  // ==================================================
+  bool get _hasMenuActions =>
+      _canManage &&
+          (widget.onEdit != null ||
+              widget.onAssign != null ||
+              widget.onDelete != null);
 
   String get _assigneeLabel {
-    if (task.isUnassigned) {
-      return 'Atanmamış';
+    if (widget.task.isUnassigned) return 'Atanmamış';
+
+    if (widget.task.isAssignedTo(widget.currentUserId)) {
+      return widget.assignedMemberName?.isNotEmpty == true
+          ? '${widget.assignedMemberName} (Siz)'
+          : 'Siz';
     }
 
-    final name = assignedMemberName?.trim();
-
-    if (task.isAssignedTo(currentUserId)) {
-      if (name == null || name.isEmpty) {
-        return 'Siz';
-      }
-
-      return '$name (Siz)';
-    }
-
-    if (name == null || name.isEmpty) {
-      return 'Ev üyesi';
-    }
-
-    return name;
+    return widget.assignedMemberName ?? 'Ev üyesi';
   }
 
-  String _formatDate(DateTime date) {
-    final localDate = date.toLocal();
+  String _formatDate(DateTime? date) {
+    if (date == null) return 'Belirtilmemiş';
 
-    const months = [
-      'Ocak',
-      'Şubat',
-      'Mart',
-      'Nisan',
-      'Mayıs',
-      'Haziran',
-      'Temmuz',
-      'Ağustos',
-      'Eylül',
-      'Ekim',
-      'Kasım',
-      'Aralık',
-    ];
+    final d = date.toLocal();
 
-    final day = localDate.day;
-    final month = months[localDate.month - 1];
-    final year = localDate.year;
+    final day = d.day.toString().padLeft(2, '0');
+    final month = d.month.toString().padLeft(2, '0');
+    final hour = d.hour.toString().padLeft(2, '0');
+    final minute = d.minute.toString().padLeft(2, '0');
 
-    final hour = localDate.hour.toString().padLeft(2, '0');
-
-    final minute = localDate.minute.toString().padLeft(2, '0');
-
-    return '$day $month $year, $hour:$minute';
+    return '$day.$month.${d.year} · $hour:$minute';
   }
 
-  // ==================================================
-  // 3. GOREV DURUMU
-  // ==================================================
-
-  String _statusLabel(bool isOverdue) {
-    if (task.isCompleted) {
-      return 'Tamamlandı';
-    }
-
-    if (isOverdue) {
-      return 'Gecikmiş';
-    }
-
-    if (task.isUnassigned) {
-      return 'Atanmamış';
-    }
-
-    return 'Bekliyor';
-  }
-
-  IconData _statusIcon(bool isOverdue) {
-    if (task.isCompleted) {
-      return Icons.check_circle_outline;
-    }
-
-    if (isOverdue) {
-      return Icons.warning_amber_rounded;
-    }
-
-    if (task.isUnassigned) {
-      return Icons.person_add_outlined;
-    }
-
-    return Icons.radio_button_unchecked;
-  }
-
-  Color _statusColor(ColorScheme colors, bool isOverdue) {
-    if (task.isCompleted) {
+  Color _statusColor(ColorScheme colors) {
+    if (widget.task.isCompleted) {
       return const Color(0xFF287A50);
     }
 
-    if (isOverdue) {
-      return colors.error;
-    }
+    if (widget.task.isOverdue) return colors.error;
 
-    if (task.isUnassigned) {
+    if (widget.task.isUnassigned) {
       return colors.onSurfaceVariant;
     }
 
     return colors.primary;
   }
 
-  // ==================================================
-  // 4. GOREV ISLEMLERI MENUSU
-  // ==================================================
+  String get _statusLabel {
+    if (widget.task.isCompleted) return 'Tamamlandı';
+    if (widget.task.isOverdue) return 'Gecikmiş';
+    if (widget.task.isUnassigned) return 'Atanmamış';
+    return 'Bekliyor';
+  }
 
-  void _handleMenuAction(_TaskCardAction action) {
-    if (isBusy || !_canManage) {
-      return;
-    }
+  IconData get _statusIcon {
+    if (widget.task.isCompleted) return Icons.check_circle_outline;
+    if (widget.task.isOverdue) return Icons.warning_amber_rounded;
+    if (widget.task.isUnassigned) return Icons.person_add_outlined;
+    return Icons.radio_button_unchecked;
+  }
+
+  void _handleMenu(_TaskCardAction action) {
+    if (widget.isBusy || !_canManage) return;
 
     switch (action) {
       case _TaskCardAction.edit:
-        onEdit?.call();
+        widget.onEdit?.call();
         break;
-
       case _TaskCardAction.assign:
-        onAssign?.call();
+        widget.onAssign?.call();
         break;
-
       case _TaskCardAction.delete:
-        onDelete?.call();
+        widget.onDelete?.call();
         break;
     }
   }
@@ -197,58 +137,96 @@ class TaskCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return PopupMenuButton<_TaskCardAction>(
+      enabled: !widget.isBusy,
       tooltip: 'Görev işlemleri',
-      enabled: !isBusy,
-      icon: const Icon(Icons.more_vert),
-      onSelected: _handleMenuAction,
-      itemBuilder: (context) {
-        return [
-          if (onEdit != null)
-            const PopupMenuItem(
-              value: _TaskCardAction.edit,
-              child: Row(
-                children: [
-                  Icon(Icons.edit_outlined),
-                  SizedBox(width: 12),
-                  Text('Düzenle'),
-                ],
-              ),
+      icon: const Icon(Icons.more_vert, size: 21),
+      onSelected: _handleMenu,
+      itemBuilder: (context) => [
+        if (widget.onEdit != null)
+          const PopupMenuItem(
+            value: _TaskCardAction.edit,
+            child: Text('Düzenle'),
+          ),
+        if (widget.onAssign != null)
+          PopupMenuItem(
+            value: _TaskCardAction.assign,
+            child: Text(
+              widget.task.isAssigned ? 'Atamayı yönet' : 'Görev ata',
             ),
-
-          if (onAssign != null)
-            PopupMenuItem(
-              value: _TaskCardAction.assign,
-              child: Row(
-                children: [
-                  const Icon(Icons.person_add_outlined),
-                  const SizedBox(width: 12),
-                  Text(task.isAssigned ? 'Atamayı yönet' : 'Görev ata'),
-                ],
-              ),
+          ),
+        if (widget.onDelete != null)
+          PopupMenuItem(
+            value: _TaskCardAction.delete,
+            child: Text(
+              'Sil',
+              style: TextStyle(color: colors.error),
             ),
-
-          if (onDelete != null)
-            PopupMenuItem(
-              value: _TaskCardAction.delete,
-              child: Row(
-                children: [
-                  Icon(Icons.delete_outline, color: colors.error),
-                  const SizedBox(width: 12),
-                  Text('Sil', style: TextStyle(color: colors.error)),
-                ],
-              ),
-            ),
-        ];
-      },
+          ),
+      ],
     );
   }
 
-  // ==================================================
-  // 5. BILGI SATIRI
-  // ==================================================
+  Widget _buildTag({
+    required String text,
+    required Color color,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 5,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _buildInfoRow({
-    required BuildContext context,
+  Widget _buildCompactInfo({
+    required IconData icon,
+    required String text,
+    Color? color,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icon,
+          size: 15,
+          color: color ?? Colors.blueGrey,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              color: color ?? Colors.blueGrey,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailRow({
     required IconData icon,
     required String label,
     required String value,
@@ -256,63 +234,27 @@ class TaskCard extends StatelessWidget {
   }) {
     final theme = Theme.of(context);
 
-    final effectiveColor = color ?? theme.colorScheme.onSurfaceVariant;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: effectiveColor),
-
-        const SizedBox(width: 10),
-
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '$label: ',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                TextSpan(text: value),
-              ],
-            ),
-            style: theme.textTheme.bodyMedium?.copyWith(color: effectiveColor),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ==================================================
-  // 6. ETIKET TASARIMI
-  // ==================================================
-
-  Widget _buildLabel({
-    required BuildContext context,
-    required IconData icon,
-    required String label,
-    required Color foregroundColor,
-    required Color backgroundColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(10),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: foregroundColor),
-
-          const SizedBox(width: 6),
-
-          Flexible(
+          Icon(
+            icon,
+            size: 17,
+            color: color ?? theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '$label: ',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Expanded(
             child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: foregroundColor,
-                fontWeight: FontWeight.w600,
+              value,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: color ?? theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -321,182 +263,266 @@ class TaskCard extends StatelessWidget {
     );
   }
 
-  // ==================================================
-  // 7. GOREV KARTI ARAYUZU
-  // ==================================================
+  Widget _buildExpandedDetails() {
+    final task = widget.task;
+    final statusColor = _statusColor(
+      Theme.of(context).colorScheme,
+    );
+
+    final creatorName =
+        widget.createdByName ??
+            (task.createdBy == widget.currentUserId
+                ? 'Siz'
+                : 'Ev üyesi');
+
+    final completerName =
+        widget.completedByName ??
+            (task.completedBy == widget.currentUserId
+                ? 'Siz'
+                : 'Ev üyesi');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(height: 20),
+
+        _buildDetailRow(
+          icon: Icons.person_outline,
+          label: 'Görevi oluşturan',
+          value: creatorName,
+        ),
+
+        _buildDetailRow(
+          icon: Icons.calendar_today_outlined,
+          label: 'Oluşturulma zamanı',
+          value: _formatDate(task.createdAt),
+        ),
+
+        _buildDetailRow(
+          icon: Icons.person_outline,
+          label: 'Görevli',
+          value: _assigneeLabel,
+        ),
+
+        _buildDetailRow(
+          icon: Icons.calendar_month_outlined,
+          label: 'Atanma zamanı',
+          value: _formatDate(task.assignedAt),
+        ),
+
+        if (task.isCompleted) ...[
+          _buildDetailRow(
+            icon: Icons.person_outline,
+            label: 'Tamamlayan kişi',
+            value: completerName,
+            color: statusColor,
+          ),
+          _buildDetailRow(
+            icon: Icons.task_alt,
+            label: 'Tamamlanma zamanı',
+            value: _formatDate(task.completedAt),
+            color: statusColor,
+          ),
+        ],
+
+        if (_canSmartAssign) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: widget.isBusy
+                  ? null
+                  : widget.onSmartAssign,
+              icon: const Icon(Icons.auto_awesome, size: 18),
+              label: const Text('Akıllı Ata'),
+            ),
+          ),
+        ],
+
+        if (_canComplete) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: widget.isBusy
+                  ? null
+                  : widget.onComplete,
+              icon: widget.isBusy
+                  ? const SizedBox(
+                width: 17,
+                height: 17,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                ),
+              )
+                  : const Icon(Icons.check),
+              label: Text(
+                widget.isBusy
+                    ? 'İşlem yapılıyor...'
+                    : 'Tamamla',
+              ),
+            ),
+          ),
+        ],
+
+        if (widget.isBusy && !_canComplete) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(),
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-
-    final isOverdue = task.isOverdue;
-
-    final statusColor = _statusColor(colors, isOverdue);
+    final statusColor = _statusColor(colors);
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Gorev basligi ve islem menusu.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    _statusIcon(isOverdue),
-                    color: statusColor,
-                    size: 24,
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(
-                      task.title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        decoration: task.isCompleted
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
-                        color: task.isCompleted
-                            ? colors.onSurfaceVariant
-                            : colors.onSurface,
-                      ),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          setState(() {
+            _expanded = !_expanded;
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 11,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      _statusIcon,
+                      color: statusColor,
+                      size: 19,
                     ),
                   ),
-                ),
+                  const SizedBox(width: 9),
 
-                if (_hasMenuActions) _buildMenu(context),
-              ],
-            ),
-
-            // Gorev aciklamasi.
-            if (task.description.isNotEmpty) ...[
-              const SizedBox(height: 12),
-
-              Text(
-                task.description,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 14),
-
-            // Gorev durumu ve zorluk agirligi.
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildLabel(
-                  context: context,
-                  icon: _statusIcon(isOverdue),
-                  label: _statusLabel(isOverdue),
-                  foregroundColor: statusColor,
-                  backgroundColor: statusColor.withValues(alpha: 0.10),
-                ),
-
-                _buildLabel(
-                  context: context,
-                  icon: Icons.bar_chart_rounded,
-                  label: '${task.weight} / 5 · ${task.weightLabel}',
-                  foregroundColor: colors.primary,
-                  backgroundColor: colors.primary.withValues(alpha: 0.10),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 14),
-
-            const Divider(),
-
-            const SizedBox(height: 10),
-
-            // Gorev sorumlusu.
-            _buildInfoRow(
-              context: context,
-              icon: Icons.person_outline,
-              label: 'Sorumlu',
-              value: _assigneeLabel,
-            ),
-
-            const SizedBox(height: 10),
-
-            // Son teslim tarihi.
-            _buildInfoRow(
-              context: context,
-              icon: Icons.calendar_today_outlined,
-              label: 'Son tarih',
-              value: _formatDate(task.dueDate),
-              color: isOverdue ? colors.error : null,
-            ),
-
-            // Tamamlanan gorevlerde tamamlanma tarihi.
-            if (task.isCompleted && task.completedAt != null) ...[
-              const SizedBox(height: 10),
-
-              _buildInfoRow(
-                context: context,
-                icon: Icons.task_alt,
-                label: 'Tamamlanma',
-                value: _formatDate(task.completedAt!),
-                color: statusColor,
-              ),
-            ],
-
-            // Akilli gorev atama butonu.
-            if (_canSmartAssign) ...[
-              const SizedBox(height: 18),
-
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  key: ValueKey('smart-assign-${task.id}'),
-                  onPressed: isBusy ? null : onSmartAssign,
-                  icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Akıllı Ata'),
-                ),
-              ),
-            ],
-            // Yalnizca gorevin atandigi kullaniciya
-            // tamamlama butonu gosterilir.
-            if (_canComplete) ...[
-              const SizedBox(height: 18),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: isBusy ? null : onComplete,
-                  icon: isBusy
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colors.primary,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.task.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            decoration: widget.task.isCompleted
+                                ? TextDecoration.lineThrough
+                                : null,
                           ),
-                        )
-                      : const Icon(Icons.check),
-                  label: Text(isBusy ? 'İşlem yapılıyor...' : 'Tamamla'),
-                ),
+                        ),
+                        if (widget.task.description.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            widget.task.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+
+                  if (_hasMenuActions) _buildMenu(context),
+
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 19,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ],
               ),
-            ] else if (isBusy) ...[
-              const SizedBox(height: 16),
-              const LinearProgressIndicator(),
+
+              const SizedBox(height: 9),
+
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _buildTag(
+                    text: _statusLabel,
+                    color: statusColor,
+                    icon: _statusIcon,
+                  ),
+                  _buildTag(
+                    text: '${widget.task.weight} / 5 · ${widget.task.weightLabel}',
+                    color: colors.primary,
+                    icon: Icons.bar_chart_rounded,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 9),
+
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final assignee = _buildCompactInfo(
+                    icon: Icons.person_outline,
+                    text: _assigneeLabel,
+                  );
+
+                  final dueDate = _buildCompactInfo(
+                    icon: Icons.calendar_today_outlined,
+                    text: _formatDate(widget.task.dueDate),
+                    color: widget.task.isOverdue
+                        ? colors.error
+                        : null,
+                  );
+
+                  if (constraints.maxWidth > 420) {
+                    return Row(
+                      children: [
+                        Expanded(child: assignee),
+                        const SizedBox(width: 12),
+                        Expanded(child: dueDate),
+                      ],
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      assignee,
+                      const SizedBox(height: 5),
+                      dueDate,
+                    ],
+                  );
+                },
+              ),
+
+              AnimatedCrossFade(
+                firstChild: const SizedBox(width: double.infinity),
+                secondChild: _buildExpandedDetails(),
+                crossFadeState: _expanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 200),
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );

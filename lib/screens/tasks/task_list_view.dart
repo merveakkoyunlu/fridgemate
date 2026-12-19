@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/house_member_model.dart';
@@ -5,21 +6,32 @@ import '../../models/task_model.dart';
 
 import 'task_card.dart';
 
-// Gorev listesinde kullanilacak filtreler.
-enum _TaskFilter { all, mine, unassigned, overdue }
+// Görev filtreleri.
+enum _TaskFilter {
+  all,
+  mine,
+  pending,
+  overdue,
+  unassigned,
+  completed,
+}
+
+// Görev sıralama seçenekleri.
+enum _TaskSort {
+  dueDate,
+  newest,
+  priority,
+}
 
 class TaskListView extends StatefulWidget {
   final List<TaskModel> tasks;
-
   final List<HouseMemberModel> members;
 
   final String currentUserId;
   final bool isHouseOwner;
 
-  // Uzerinde islem yapilan gorevlerin kimlikleri.
   final Set<String> busyTaskIds;
 
-  // Gorev islemleri ust ekran tarafindan yonetilir.
   final VoidCallback onCreateTask;
 
   final ValueChanged<TaskModel> onEditTask;
@@ -34,7 +46,7 @@ class TaskListView extends StatefulWidget {
     required this.members,
     required this.currentUserId,
     required this.isHouseOwner,
-    this.busyTaskIds = const <String>{},
+    this.busyTaskIds = const {},
     required this.onCreateTask,
     required this.onEditTask,
     required this.onAssignTask,
@@ -49,83 +61,80 @@ class TaskListView extends StatefulWidget {
 
 class _TaskListViewState extends State<TaskListView> {
   _TaskFilter _selectedFilter = _TaskFilter.all;
+  _TaskSort _selectedSort = _TaskSort.dueDate;
+
+  final TextEditingController _searchController =
+  TextEditingController();
+
+  String _searchQuery = '';
+
+  // Tamamlanan görevler başlangıçta kapalı.
+  bool _completedExpanded = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   // ==================================================
-  // 1. GOREV ISTATISTIKLERI
+  // 1. ISTATISTIKLER
   // ==================================================
 
   int get _totalCount => widget.tasks.length;
 
-  int get _pendingCount => widget.tasks.where((task) => task.isPending).length;
+  int get _pendingCount =>
+      widget.tasks.where((task) => task.isPending).length;
 
   int get _completedCount =>
       widget.tasks.where((task) => task.isCompleted).length;
 
-  double get _completionRate {
-    if (_totalCount == 0) {
-      return 0.0;
-    }
+  int get _overdueCount =>
+      widget.tasks.where((task) => task.isOverdue).length;
 
+  int get _unassignedCount => widget.tasks
+      .where((task) => task.isPending && task.isUnassigned)
+      .length;
+
+  int get _mineCount => widget.tasks
+      .where((task) => task.isAssignedTo(widget.currentUserId))
+      .length;
+
+  double get _completionRate {
+    if (_totalCount == 0) return 0;
     return _completedCount / _totalCount;
   }
 
-  int get _completionPercentage => (_completionRate * 100).round();
-
   // ==================================================
-  // 2. GOREV FILTRELEME
+  // 2. UYE ISIMLERI
   // ==================================================
 
-  List<TaskModel> _filterTasks(DateTime now) {
-    switch (_selectedFilter) {
-      case _TaskFilter.all:
-        return List<TaskModel>.of(widget.tasks);
-
-      case _TaskFilter.mine:
-        return widget.tasks
-            .where((task) => task.isAssignedTo(widget.currentUserId))
-            .toList();
-
-      case _TaskFilter.unassigned:
-        return widget.tasks
-            .where((task) => task.isPending && task.isUnassigned)
-            .toList();
-
-      case _TaskFilter.overdue:
-        return widget.tasks.where((task) => task.isOverdueAt(now)).toList();
-    }
-  }
-
-  int _filterCount(_TaskFilter filter, DateTime now) {
-    switch (filter) {
-      case _TaskFilter.all:
-        return _totalCount;
-
-      case _TaskFilter.mine:
-        return widget.tasks
-            .where((task) => task.isAssignedTo(widget.currentUserId))
-            .length;
-
-      case _TaskFilter.unassigned:
-        return widget.tasks
-            .where((task) => task.isPending && task.isUnassigned)
-            .length;
-
-      case _TaskFilter.overdue:
-        return widget.tasks.where((task) => task.isOverdueAt(now)).length;
-    }
-  }
-
-  // ==================================================
-  // 3. UYE ADINI BULMA
-  // ==================================================
-
-  String? _findAssignedMemberName(TaskModel task) {
-    if (task.isUnassigned) {
-      return null;
-    }
+  String? _findMemberName(String? userId) {
+    if (userId == null) return null;
 
     for (final member in widget.members) {
-      if (member.houseId == task.houseId && member.userId == task.assignedTo) {
+      if (member.houseId == widget.tasks
+          .firstWhere(
+            (task) => task.createdBy == userId ||
+            task.completedBy == userId ||
+            task.assignedTo == userId,
+        orElse: () => widget.tasks.first,
+      )
+          .houseId &&
+          member.userId == userId) {
+        return member.displayName;
+      }
+    }
+
+    return null;
+  }
+
+  String? _findTaskMemberName(TaskModel task, String? userId) {
+    if (userId == null) return null;
+
+    for (final member in widget.members) {
+      if (member.houseId == task.houseId &&
+          member.userId == userId) {
         return member.displayName;
       }
     }
@@ -134,119 +143,207 @@ class _TaskListViewState extends State<TaskListView> {
   }
 
   // ==================================================
-  // 4. ISTATISTIK BILESENI
+  // 3. FILTRELEME
+  // ==================================================
+
+  List<TaskModel> _filterTasks(DateTime now) {
+    Iterable<TaskModel> result = widget.tasks;
+
+    switch (_selectedFilter) {
+      case _TaskFilter.all:
+        break;
+
+      case _TaskFilter.mine:
+        result = result.where(
+              (task) => task.isAssignedTo(widget.currentUserId),
+        );
+        break;
+
+      case _TaskFilter.pending:
+        result = result.where((task) => task.isPending);
+        break;
+
+      case _TaskFilter.overdue:
+        result = result.where((task) => task.isOverdueAt(now));
+        break;
+
+      case _TaskFilter.unassigned:
+        result = result.where(
+              (task) => task.isPending && task.isUnassigned,
+        );
+        break;
+
+      case _TaskFilter.completed:
+        result = result.where((task) => task.isCompleted);
+        break;
+    }
+
+    if (_searchQuery.trim().isNotEmpty) {
+      final query = _searchQuery.toLowerCase().trim();
+
+      result = result.where((task) {
+        return task.title.toLowerCase().contains(query) ||
+            task.description.toLowerCase().contains(query);
+      });
+    }
+
+    final tasks = result.toList();
+
+    switch (_selectedSort) {
+      case _TaskSort.dueDate:
+        tasks.sort(
+              (a, b) => a.dueDate.compareTo(b.dueDate),
+        );
+        break;
+
+      case _TaskSort.newest:
+        tasks.sort(
+              (a, b) =>
+              (b.createdAt ?? DateTime(2000))
+                  .compareTo(a.createdAt ?? DateTime(2000)),
+        );
+        break;
+
+      case _TaskSort.priority:
+        tasks.sort(
+              (a, b) => b.weight.compareTo(a.weight),
+        );
+        break;
+    }
+
+    return tasks;
+  }
+
+  int _filterCount(_TaskFilter filter, DateTime now) {
+    switch (filter) {
+      case _TaskFilter.all:
+        return _totalCount;
+      case _TaskFilter.mine:
+        return _mineCount;
+      case _TaskFilter.pending:
+        return _pendingCount;
+      case _TaskFilter.overdue:
+        return _overdueCount;
+      case _TaskFilter.unassigned:
+        return _unassignedCount;
+      case _TaskFilter.completed:
+        return _completedCount;
+    }
+  }
+
+  String _filterLabel(_TaskFilter filter) {
+    switch (filter) {
+      case _TaskFilter.all:
+        return 'Tümü';
+      case _TaskFilter.mine:
+        return 'Görevlerim';
+      case _TaskFilter.pending:
+        return 'Bekleyen';
+      case _TaskFilter.overdue:
+        return 'Gecikmiş';
+      case _TaskFilter.unassigned:
+        return 'Atanmamış';
+      case _TaskFilter.completed:
+        return 'Tamamlanan';
+    }
+  }
+
+  // ==================================================
+  // 4. OZET KARTI
   // ==================================================
 
   Widget _buildStatistic({
-    required BuildContext context,
     required String label,
     required int count,
     required Color color,
     required IconData icon,
   }) {
-    final theme = Theme.of(context);
-
     return Expanded(
       child: Column(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: color, size: 22),
+            child: Icon(icon, color: color, size: 19),
           ),
-
-          const SizedBox(height: 8),
-
+          const SizedBox(height: 5),
           Text(
             '$count',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineMedium?.copyWith(color: color),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
-
-          const SizedBox(height: 4),
-
           Text(
             label,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),
     );
   }
 
-  // ==================================================
-  // 5. GOREV OZET KARTI
-  // ==================================================
-
   Widget _buildSummaryCard(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
     const completedColor = Color(0xFF287A50);
+    const waitingColor = Color(0xFFB17B20);
+
+    final percentage = (_completionRate * 100).round();
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: colors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.15)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: colors.primary.withValues(alpha: 0.14),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.assignment_outlined, color: colors.primary, size: 28),
-
-              const SizedBox(width: 10),
-
-              Expanded(
-                child: Text(
-                  'Evimizin görevleri',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: colors.primary,
-                  ),
+              Icon(
+                Icons.assignment_outlined,
+                color: colors.primary,
+                size: 23,
+              ),
+              const SizedBox(width: 9),
+              Text(
+                'Evimizin görevleri',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 8),
-
-          Text(
-            'Ev işlerinizi birlikte planlayın, '
-            'paylaşın ve tamamlayın.',
-            style: theme.textTheme.bodyMedium,
-          ),
-
-          const SizedBox(height: 22),
+          const SizedBox(height: 13),
 
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildStatistic(
-                context: context,
                 label: 'Toplam',
                 count: _totalCount,
                 color: colors.primary,
                 icon: Icons.assignment_outlined,
               ),
-
               _buildStatistic(
-                context: context,
                 label: 'Bekleyen',
                 count: _pendingCount,
-                color: const Color(0xFF956414),
+                color: waitingColor,
                 icon: Icons.pending_actions,
               ),
-
               _buildStatistic(
-                context: context,
                 label: 'Tamamlanan',
                 count: _completedCount,
                 color: completedColor,
@@ -255,53 +352,40 @@ class _TaskListViewState extends State<TaskListView> {
             ],
           ),
 
-          const SizedBox(height: 22),
+          const SizedBox(height: 15),
 
           Row(
             children: [
               Expanded(
                 child: Text(
                   'Tamamlanma oranı',
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-
-              if (_totalCount > 0)
-                Text(
-                  '%$_completionPercentage',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colors.primary,
-                  ),
+              Text(
+                '%$percentage',
+                style: TextStyle(
+                  color: colors.primary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
                 ),
+              ),
             ],
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
 
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
               value: _completionRate,
-              minHeight: 9,
-              backgroundColor: colors.primary.withValues(alpha: 0.12),
-              valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
-              semanticsLabel: _totalCount == 0
-                  ? 'Henüz görev yok'
-                  : 'Görev tamamlanma oranı',
-              semanticsValue: '$_completionPercentage',
+              minHeight: 7,
+              backgroundColor:
+              colors.primary.withValues(alpha: 0.12),
+              valueColor: AlwaysStoppedAnimation(colors.primary),
             ),
-          ),
-
-          const SizedBox(height: 10),
-
-          Text(
-            _totalCount == 0
-                ? 'Henüz tamamlanma oranı hesaplanamıyor.'
-                : '$_totalCount görevden '
-                      '$_completedCount tanesi tamamlandı.',
-            style: theme.textTheme.bodySmall,
           ),
         ],
       ),
@@ -309,185 +393,183 @@ class _TaskListViewState extends State<TaskListView> {
   }
 
   // ==================================================
-  // 6. FILTRE BUTONLARI
+  // 5. ARAMA VE SIRALAMA
   // ==================================================
 
-  String _filterLabel(_TaskFilter filter) {
-    switch (filter) {
-      case _TaskFilter.all:
-        return 'Tümü';
+  Widget _buildSearchAndSort(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
 
-      case _TaskFilter.mine:
-        return 'Görevlerim';
-
-      case _TaskFilter.unassigned:
-        return 'Atanmamış';
-
-      case _TaskFilter.overdue:
-        return 'Gecikmiş';
-    }
-  }
-
-  Widget _buildFilters(BuildContext context, DateTime now) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text('Görevleri filtrele', style: theme.textTheme.titleMedium),
-
-        const SizedBox(height: 12),
-
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _TaskFilter.values.map((filter) {
-            final isSelected = _selectedFilter == filter;
-
-            final count = _filterCount(filter, now);
-
-            return ChoiceChip(
-              key: ValueKey('task-filter-${filter.name}'),
-              label: Text('${_filterLabel(filter)} ($count)'),
-              selected: isSelected,
-              onSelected: (selected) {
-                if (selected) {
+        Expanded(
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) {
+              setState(() {
+                _searchQuery = value;
+              });
+            },
+            decoration: InputDecoration(
+              hintText: 'Görev ara...',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () {
+                  _searchController.clear();
                   setState(() {
-                    _selectedFilter = filter;
+                    _searchQuery = '';
+                  });
+                },
+              ),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 10,
+                horizontal: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(13),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border.all(color: colors.outline),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<_TaskSort>(
+              value: _selectedSort,
+              isDense: true,
+              icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+              style: Theme.of(context).textTheme.bodySmall,
+              items: const [
+                DropdownMenuItem(
+                  value: _TaskSort.dueDate,
+                  child: Text('Son tarih'),
+                ),
+                DropdownMenuItem(
+                  value: _TaskSort.newest,
+                  child: Text('En yeni'),
+                ),
+                DropdownMenuItem(
+                  value: _TaskSort.priority,
+                  child: Text('Öncelik'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _selectedSort = value;
                   });
                 }
               },
-            );
-          }).toList(),
+            ),
+          ),
         ),
       ],
     );
   }
 
   // ==================================================
-  // 7. BOS LISTE MESAJLARI
+  // 6. FILTRELER
   // ==================================================
 
-  String _emptyTitle() {
-    if (widget.tasks.isEmpty) {
-      return 'Henüz görev yok';
-    }
+  Widget _buildFilters(DateTime now) {
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _TaskFilter.values.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (context, index) {
+          final filter = _TaskFilter.values[index];
+          final selected = _selectedFilter == filter;
 
-    switch (_selectedFilter) {
-      case _TaskFilter.all:
-        return 'Görev bulunamadı';
-
-      case _TaskFilter.mine:
-        return 'Size atanmış görev yok';
-
-      case _TaskFilter.unassigned:
-        return 'Atanmamış görev yok';
-
-      case _TaskFilter.overdue:
-        return 'Gecikmiş görev yok';
-    }
+          return ChoiceChip(
+            key: ValueKey('filter-${filter.name}'),
+            selected: selected,
+            showCheckmark: true,
+            label: Text(
+              '${_filterLabel(filter)} '
+                  '(${_filterCount(filter, now)})',
+              style: const TextStyle(fontSize: 11),
+            ),
+            onSelected: (_) {
+              setState(() {
+                _selectedFilter = filter;
+              });
+            },
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+          );
+        },
+      ),
+    );
   }
 
-  String _emptyDescription() {
-    if (widget.tasks.isEmpty) {
-      return 'İlk görevinizi oluşturarak '
-          'ev işlerini planlamaya başlayabilirsiniz.';
-    }
+  // ==================================================
+  // 7. BOLUM BASLIGI
+  // ==================================================
 
-    switch (_selectedFilter) {
-      case _TaskFilter.all:
-        return 'Görev oluşturduğunuzda '
-            'bu alanda görüntülenecektir.';
-
-      case _TaskFilter.mine:
-        return 'Size bir görev atandığında '
-            'burada görüntülenecektir.';
-
-      case _TaskFilter.unassigned:
-        return 'Şu anda atama bekleyen '
-            'bir görev bulunmuyor.';
-
-      case _TaskFilter.overdue:
-        return 'Son teslim tarihi geçmiş '
-            'bekleyen bir görev bulunmuyor.';
-    }
-  }
-
-  IconData _emptyIcon() {
-    if (widget.tasks.isEmpty) {
-      return Icons.assignment_outlined;
-    }
-
-    switch (_selectedFilter) {
-      case _TaskFilter.all:
-        return Icons.assignment_outlined;
-
-      case _TaskFilter.mine:
-        return Icons.person_outline;
-
-      case _TaskFilter.unassigned:
-        return Icons.people_outline;
-
-      case _TaskFilter.overdue:
-        return Icons.check_circle_outline;
-    }
-  }
-
-  Widget _buildEmptyState(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Card(
+  Widget _buildSectionHeader({
+    required String title,
+    required int count,
+    required IconData icon,
+    required Color color,
+    bool expandable = false,
+    bool expanded = true,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
           children: [
+            Icon(icon, color: color, size: 21),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
             Container(
-              width: 72,
-              height: 72,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 9,
+                vertical: 4,
+              ),
               decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(22),
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(_emptyIcon(), size: 36, color: colors.primary),
-            ),
-
-            const SizedBox(height: 18),
-
-            Text(
-              _emptyTitle(),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge,
-            ),
-
-            const SizedBox(height: 10),
-
-            Text(
-              _emptyDescription(),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            if (widget.tasks.isEmpty)
-              ElevatedButton.icon(
-                onPressed: widget.onCreateTask,
-                icon: const Icon(Icons.add),
-                label: const Text('İlk Görevi Oluştur'),
-              )
-            else if (_selectedFilter != _TaskFilter.all)
-              OutlinedButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _selectedFilter = _TaskFilter.all;
-                  });
-                },
-                icon: const Icon(Icons.list_alt),
-                label: const Text('Tüm Görevleri Göster'),
+            if (expandable) ...[
+              const SizedBox(width: 6),
+              Icon(
+                expanded
+                    ? Icons.keyboard_arrow_up
+                    : Icons.keyboard_arrow_down,
+                color: color,
               ),
+            ],
           ],
         ),
       ),
@@ -495,41 +577,62 @@ class _TaskListViewState extends State<TaskListView> {
   }
 
   // ==================================================
-  // 8. GOREV BOLUM BASLIKLARI
+  // 8. GOREV KARTI
   // ==================================================
 
-  Widget _buildSectionTitle({
-    required BuildContext context,
-    required String title,
-    required int count,
-    required IconData icon,
-    required Color color,
-  }) {
-    final theme = Theme.of(context);
+  Widget _buildTaskCard(TaskModel task) {
+    return TaskCard(
+      key: ValueKey('task-${task.id}'),
+      task: task,
+      currentUserId: widget.currentUserId,
+      isHouseOwner: widget.isHouseOwner,
+
+      assignedMemberName:
+      _findTaskMemberName(task, task.assignedTo),
+
+      createdByName:
+      _findTaskMemberName(task, task.createdBy),
+
+      completedByName:
+      _findTaskMemberName(task, task.completedBy),
+
+      isBusy: widget.busyTaskIds.contains(task.id),
+
+      onEdit: () => widget.onEditTask(task),
+      onAssign: () => widget.onAssignTask(task),
+
+      onSmartAssign: widget.onSmartAssignTask == null
+          ? null
+          : () => widget.onSmartAssignTask!(task),
+
+      onDelete: () => widget.onDeleteTask(task),
+      onComplete: () => widget.onCompleteTask(task),
+    );
+  }
+
+  // ==================================================
+  // 9. BOS DURUM
+  // ==================================================
+
+  Widget _buildEmptyState() {
+    final colors = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 10),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 35),
+      child: Column(
         children: [
-          Icon(icon, color: color, size: 23),
-
-          const SizedBox(width: 10),
-
-          Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
-
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '$count',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+          Icon(
+            Icons.search_off,
+            size: 42,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _searchQuery.isNotEmpty
+                ? 'Aramanızla eşleşen görev bulunamadı.'
+                : 'Bu filtrede görev bulunmuyor.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
         ],
       ),
@@ -537,98 +640,87 @@ class _TaskListViewState extends State<TaskListView> {
   }
 
   // ==================================================
-  // 9. GOREV KARTLARINI OLUSTURMA
-  // ==================================================
-
-  Widget _buildTaskCard(TaskModel task) {
-    return TaskCard(
-      key: ValueKey('task-card-${task.id}'),
-
-      task: task,
-
-      currentUserId: widget.currentUserId,
-
-      isHouseOwner: widget.isHouseOwner,
-
-      assignedMemberName: _findAssignedMemberName(task),
-
-      isBusy: widget.busyTaskIds.contains(task.id),
-
-      onEdit: () => widget.onEditTask(task),
-
-      onAssign: () => widget.onAssignTask(task),
-      onSmartAssign: widget.onSmartAssignTask == null
-          ? null
-          : () => widget.onSmartAssignTask!(task),
-
-      onDelete: () => widget.onDeleteTask(task),
-
-      onComplete: () => widget.onCompleteTask(task),
-    );
-  }
-
-  // ==================================================
-  // 10. ANA GOREV LISTESI
+  // 10. ANA EKRAN
   // ==================================================
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     final now = DateTime.now();
 
     final filteredTasks = _filterTasks(now);
 
-    // Servisten gelen gorev siralamasi korunur.
-    final pendingTasks = filteredTasks.where((task) => task.isPending).toList();
+    final pendingTasks = filteredTasks
+        .where((task) => task.isPending)
+        .toList();
 
     final completedTasks = filteredTasks
         .where((task) => task.isCompleted)
         .toList();
 
     return ListView(
-      key: const PageStorageKey<String>('task-list-view'),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+      key: const PageStorageKey('task-list-view'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
       children: [
-        // Evin genel gorev istatistikleri.
+        // ÜST ÖZET KARTI KORUNDU.
         _buildSummaryCard(context),
 
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
 
-        // Filtreler.
-        _buildFilters(context, now),
+        // ARAMA VE SIRALAMA.
+        _buildSearchAndSort(context),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 9),
 
-        // Filtre sonucunda gorev bulunamazsa.
-        if (filteredTasks.isEmpty) _buildEmptyState(context),
+        // TÜM FİLTRELER.
+        _buildFilters(now),
 
-        // Bekleyen gorevler.
+        const SizedBox(height: 10),
+
+        if (filteredTasks.isEmpty)
+          _buildEmptyState(),
+
+        // BEKLEYEN GÖREVLER.
         if (pendingTasks.isNotEmpty) ...[
-          _buildSectionTitle(
-            context: context,
+          _buildSectionHeader(
             title: 'Bekleyen görevler',
             count: pendingTasks.length,
             icon: Icons.pending_actions,
-            color: colors.primary,
+            color: Theme.of(context).colorScheme.primary,
           ),
 
           ...pendingTasks.map(_buildTaskCard),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
         ],
 
-        // Tamamlanmis gorevler.
+        // TAMAMLANAN GÖREVLER.
         if (completedTasks.isNotEmpty) ...[
-          _buildSectionTitle(
-            context: context,
+          _buildSectionHeader(
             title: 'Tamamlanan görevler',
             count: completedTasks.length,
             icon: Icons.task_alt,
             color: const Color(0xFF287A50),
+            expandable: true,
+            expanded: _completedExpanded,
+            onTap: () {
+              setState(() {
+                _completedExpanded = !_completedExpanded;
+              });
+            },
           ),
 
-          ...completedTasks.map(_buildTaskCard),
+          AnimatedCrossFade(
+            firstChild: const SizedBox(
+              width: double.infinity,
+            ),
+            secondChild: Column(
+              children: completedTasks.map(_buildTaskCard).toList(),
+            ),
+            crossFadeState: _completedExpanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 220),
+          ),
         ],
       ],
     );

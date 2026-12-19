@@ -464,27 +464,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return value;
   }
 
-  // Kişisel bilgi satırı.
+
   Widget _buildInfoRow({
     required IconData icon,
     required String title,
     required String value,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
-          Icon(icon, color: AppColors.primary, size: 24),
-
-          const SizedBox(width: 16),
-
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.softLavender,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.primary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
                 Text(
                   title,
@@ -493,10 +499,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: AppColors.textSecondary,
                   ),
                 ),
-
                 const SizedBox(height: 4),
-
-                Text(value, style: const TextStyle(fontSize: 16)),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -505,58 +516,103 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Profilin üst kısmı.
-  Widget _buildProfileHeader(UserModel user) {
-    final theme = Theme.of(context);
 
+  Widget _buildProfileHeader(UserModel user) {
     final initial = user.firstName.trim().isEmpty
         ? '?'
         : user.firstName.trim()[0].toUpperCase();
 
-    return Column(
-      children: [
-        Stack(
-          children: [
-            GestureDetector(
-              onTap: _isPickingPhoto || _isLoadingPhoto
-                  ? null
-                  : _showProfilePhoto,
-              child: CircleAvatar(
-                radius: 48,
-                backgroundColor: AppColors.lightLavender,
-                backgroundImage: _profilePhoto != null
-                    ? MemoryImage(_profilePhoto!)
-                    : null,
-                child: _isPickingPhoto || _isLoadingPhoto
-                    ? const CircularProgressIndicator(color: AppColors.primary)
-                    : _profilePhoto == null
-                    ? Text(
-                        initial,
-                        style: const TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      )
-                    : null,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 25),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFC8BDF4),
+            Color(0xFFE0E9FF),
+            Color(0xFFF0EEFF),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            top: -55,
+            right: -45,
+            child: Container(
+              width: 145,
+              height: 145,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withOpacity(0.20),
               ),
             ),
-
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: Tooltip(
-                message: 'Profil fotoğrafını değiştir',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _isPickingPhoto || _isLoadingPhoto
-                      ? null
-                      : _openPhotoMenu,
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Align(
-                      alignment: Alignment.bottomRight,
+          ),
+          Positioned(
+            bottom: -75,
+            left: -35,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.primary.withOpacity(0.08),
+              ),
+            ),
+          ),
+          Column(
+            children: [
+              Stack(
+                children: [
+                  GestureDetector(
+                    onTap: _isPickingPhoto || _isLoadingPhoto
+                        ? null
+                        : _showProfilePhoto,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withOpacity(0.15),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: CircleAvatar(
+                        radius: 49,
+                        backgroundColor: AppColors.lightLavender,
+                        backgroundImage: _profilePhoto != null
+                            ? MemoryImage(_profilePhoto!)
+                            : null,
+                        child: _isPickingPhoto || _isLoadingPhoto
+                            ? const CircularProgressIndicator()
+                            : _profilePhoto == null
+                            ? Text(
+                          initial,
+                          style: const TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        )
+                            : null,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 2,
+                    bottom: 2,
+                    child: GestureDetector(
+                      onTap: _isPickingPhoto || _isLoadingPhoto
+                          ? null
+                          : _openPhotoMenu,
                       child: Container(
                         width: 34,
                         height: 34,
@@ -564,7 +620,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           color: AppColors.primary,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: theme.scaffoldBackgroundColor,
+                            color: Colors.white,
                             width: 2.5,
                           ),
                         ),
@@ -576,91 +632,89 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 17),
+              Text(
+                user.fullName,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
                 ),
               ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
-        Text(
-          user.fullName,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall,
-        ),
-
-        const SizedBox(height: 6),
-
-        Text(
-          user.email,
-          textAlign: TextAlign.center,
-
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-      ],
+              const SizedBox(height: 5),
+              Text(
+                user.email,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  // Kişisel bilgilerin bulunduğu kart.
+
+
   Widget _buildPersonalInfo(UserModel user) {
     return Card(
+      elevation: 2,
+      shadowColor: AppColors.primary.withOpacity(0.07),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
-
+        padding: const EdgeInsets.all(18),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-
           children: [
-            Text(
-              'Kişisel Bilgiler',
-              style: Theme.of(context).textTheme.titleLarge,
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Kişisel Bilgiler',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _editProfile(user),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Düzenle'),
+                ),
+              ],
             ),
-
-            const SizedBox(height: 12),
-
+            const Divider(height: 12),
             _buildInfoRow(
               icon: Icons.person_outline,
               title: 'Ad ve Soyad',
               value: user.fullName,
             ),
-
-            const Divider(),
-
+            const Divider(height: 1),
             _buildInfoRow(
               icon: Icons.cake_outlined,
               title: 'Yaş',
               value: user.age == null ? 'Belirtilmemiş' : '${user.age}',
             ),
-
-            const Divider(),
-
+            const Divider(height: 1),
             _buildInfoRow(
               icon: Icons.work_outline,
               title: 'Meslek',
               value: _displayValue(user.occupation),
             ),
-
-            const Divider(),
-
+            const Divider(height: 1),
             _buildInfoRow(
               icon: Icons.info_outline,
               title: 'Hakkımda',
               value: _displayValue(user.bio),
-            ),
-
-            const SizedBox(height: 16),
-
-            ElevatedButton.icon(
-              onPressed: () => _editProfile(user),
-
-              icon: const Icon(Icons.edit_outlined),
-
-              label: const Text('Bilgilerimi Düzenle'),
-
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.all(14),
-              ),
             ),
           ],
         ),
@@ -668,45 +722,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // Kullanıcının uygulamadaki mevcut durumu.
+
+// Kullanıcının uygulamadaki mevcut durumu.
+
   Widget _buildAccountInfo(UserModel user) {
     return Card(
+      elevation: 2,
+      shadowColor: AppColors.primary.withOpacity(0.07),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
-
+        padding: const EdgeInsets.all(18),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               'Uygulama Bilgilerim',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
             ),
-
             const SizedBox(height: 12),
-
             _buildInfoRow(
-              icon: Icons.home_outlined,
-              title: 'Ev Üyeliği',
-              value: user.hasHouse
-                  ? 'Bir ortak eve üyeyim'
-                  : 'Henüz bir eve üye değilim',
-            ),
-
-            const Divider(),
-
-            _buildInfoRow(
-              icon: Icons.checklist,
+              icon: Icons.checklist_rounded,
               title: 'Yaşam Tarzı Tercihleri',
               value: user.hasCompletePreferences
                   ? 'Tamamlandı'
                   : 'Henüz tamamlanmadı',
             ),
-
-            const Divider(),
-
+            const Divider(height: 1),
             _buildInfoRow(
-              icon: Icons.calendar_today_outlined,
+              icon: Icons.calendar_month_rounded,
               title: 'Haftalık Müsaitlik',
               value: user.hasAvailability
                   ? '${user.availableDays.length} gün müsait'
@@ -717,6 +766,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+
 
   // Profil yüklenemediğinde gösterilir.
   Widget _buildError() {
@@ -743,110 +793,160 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Profil'),
+        title: const Text('Profilim'),
         centerTitle: true,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Çıkış Yap',
             onPressed: _logout,
+            icon: const Icon(Icons.logout_rounded),
+            tooltip: 'Çıkış Yap',
           ),
         ],
       ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFF0EEFF),
+                    Color(0xFFF7F8FC),
+                    Color(0xFFE8EDFF),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -70,
+            right: -65,
+            child: Container(
+              width: 190,
+              height: 190,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.lightLavender.withOpacity(0.25),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: _profileStream == null
+                ? _buildError()
+                : StreamBuilder<UserModel>(
+              stream: _profileStream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return _buildError();
+                }
 
-      body: SafeArea(
-        child: _profileStream == null
-            ? _buildError()
-            : StreamBuilder<UserModel>(
-                stream: _profileStream,
+                if (!snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
 
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return _buildError();
-                  }
+                final user = snapshot.data!;
 
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final user = snapshot.data!;
-
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-
-                      children: [
-                        Text(
-                          'Profilim',
-                          textAlign: TextAlign.center,
-
-                          style: Theme.of(context).textTheme.headlineMedium,
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    18, 12, 18, 30,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildProfileHeader(user),
+                      const SizedBox(height: 20),
+                      _buildPersonalInfo(user),
+                      const SizedBox(height: 15),
+                      _buildAccountInfo(user),
+                      const SizedBox(height: 15),
+                      Card(
+                        elevation: 2,
+                        shadowColor:
+                        AppColors.primary.withOpacity(0.07),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
                         ),
-
-                        const SizedBox(height: 24),
-
-                        _buildProfileHeader(user),
-
-                        const SizedBox(height: 24),
-
-                        _buildPersonalInfo(user),
-
-                        const SizedBox(height: 12),
-
-                        _buildAccountInfo(user),
-
-                        const SizedBox(height: 12),
-
-                        Card(
-                          child: ListTile(
-                            leading: const Icon(
+                        child: ListTile(
+                          contentPadding:
+                          const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 8,
+                          ),
+                          leading: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: AppColors.softLavender,
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: const Icon(
                               Icons.lock_outline,
                               color: AppColors.primary,
                             ),
+                          ),
+                          title: const Text(
+                            'Şifremi Değiştir',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Hesap güvenliğini yönet',
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right,
+                            color: AppColors.primary,
+                          ),
+                          onTap: () async {
+                            final result =
+                            await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                const ChangePasswordScreen(),
+                              ),
+                            );
 
-                            title: const Text('Şifremi Değiştir'),
+                            if (!context.mounted) return;
 
-                            subtitle: const Text('Hesap güvenliğini yönet'),
-
-                            trailing: const Icon(Icons.chevron_right),
-
-                            onTap: () async {
-                              final result = await Navigator.push<bool>(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const ChangePasswordScreen(),
+                            if (result == true) {
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Şifreniz başarıyla değiştirildi.',
+                                  ),
                                 ),
                               );
-
-                              if (!context.mounted) return;
-
-                              if (result == true) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Şifreniz başarıyla değiştirildi.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
+                            }
+                          },
                         ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
+
+
 }
 
 // ========================================
