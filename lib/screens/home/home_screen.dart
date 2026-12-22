@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import '../../core/theme/app_colors.dart';
 
@@ -13,11 +15,13 @@ import '../../models/task_model.dart';
 import '../../services/user_service.dart';
 import '../../services/house_service.dart';
 import '../../services/task_service.dart';
+import '../../services/profile_photo_service.dart';
 
 import '../../algorithms/weekly_workload.dart';
 
 import '../../widgets/app_card.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/profile_avatar.dart';
 import '../../core/navigation/main_navigation.dart';
 import '../house/house_screen.dart';
 import '../profile/profile_screen.dart';
@@ -46,14 +50,61 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Stream<UserModel>? _userStream;
+  Stream<Uint8List?>? _photoStream;
+  String? _photoUserId;
 
   @override
   void initState() {
     super.initState();
     _loadUser();
+    _loadProfilePhoto();
   }
 
-  // Kullanıcı profilini Firebase üzerinden dinle.
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadProfilePhoto();
+  }
+
+  // Kullanıcının profil fotoğrafını anlık takip eder.
+  void _loadProfilePhoto() {
+    try {
+      if (Firebase.apps.isEmpty) {
+        _photoStream = null;
+        _photoUserId = null;
+        return;
+      }
+
+      final provider = widget.currentUserIdProvider;
+
+      final uid = provider != null
+          ? provider()
+          : FirebaseAuth.instance.currentUser?.uid;
+
+      if (uid == null) {
+        _photoStream = null;
+        _photoUserId = null;
+        return;
+      }
+
+      if (_photoUserId == uid && _photoStream != null) {
+        return;
+      }
+
+      _photoStream = ProfilePhotoService().watchProfilePhoto(
+        uid,
+        requireServerConfirmation: true,
+      );
+
+      _photoUserId = uid;
+    } catch (e) {
+      _photoStream = null;
+      _photoUserId = null;
+
+      debugPrint('Ana sayfa profil fotoğrafı hatası: $e');
+    }
+  }
+
   // Oturumdaki kullanıcının profilini dinler.
   void _loadUser() {
     _userStream = widget.userStream;
@@ -98,7 +149,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Kullanıcıyı ismiyle karşıla.
   // Kullanıcıyı ismiyle karşıla.
   Widget _buildWelcome(UserModel user) {
     return Column(
@@ -174,7 +224,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
           TextButton(
             onPressed: () {
-              setState(_loadUser);
+              setState(() {
+                _loadUser();
+                _loadProfilePhoto();
+              });
             },
             child: const Text('Tekrar Dene'),
           ),
@@ -274,14 +327,13 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: 'Profilim',
             onPressed: _openProfileScreen,
-            icon: const CircleAvatar(
+            icon: ProfileAvatar(
+              key: ValueKey(_photoUserId),
+              photoStream: _photoStream,
               radius: 18,
+              fallbackIcon: Icons.person_outline,
               backgroundColor: AppColors.lightLavender,
-              child: Icon(
-                Icons.person_outline,
-                color: AppColors.primary,
-                size: 22,
-              ),
+              iconColor: AppColors.primary,
             ),
           ),
 
@@ -298,10 +350,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-// =========================================
-// ORTAK EV YÖNETİM PANELİ
-// =========================================
 
+// Ortak ev yönetim paneli.
 class _HouseDashboard extends StatefulWidget {
   final String houseId;
   final String userId;
@@ -890,10 +940,7 @@ class _HouseDashboardState extends State<_HouseDashboard> {
   }
 }
 
-// =========================================
-// GÖREV ÖZET KARTI
-// =========================================
-
+// Görev özet kartı.
 class _SummaryCard extends StatelessWidget {
   final String title;
   final String value;
